@@ -10,6 +10,7 @@ import {
   Compass,
   HeartHandshake,
   Info,
+  Layers,
   MessageCircle,
   Play,
   Scale,
@@ -39,6 +40,7 @@ import NarratedWalkthroughPlayer from '../components/labor/NarratedWalkthroughPl
 import EmergencyCareCard from '../components/labor/EmergencyCareCard';
 import ResourceLinkCard from '../components/labor/ResourceLinkCard';
 import GuideChapterAccordion from '../components/labor/GuideChapterAccordion';
+import MoreTopicsSection from '../components/labor/MoreTopicsSection';
 
 const TABS: readonly {
   id: DeliveryTabId;
@@ -50,6 +52,7 @@ const TABS: readonly {
   { id: 'c-section', label: 'C-Section', icon: Stethoscope },
   { id: 'compare', label: 'Compare', icon: Scale },
   { id: 'partner', label: 'Partner', icon: HeartHandshake },
+  { id: 'more', label: 'More', icon: Layers },
 ] as const;
 
 const MYTH_FILTERS: readonly ('All' | MythDeliveryScope)[] = ['All', 'Normal', 'C-Section', 'Both'];
@@ -157,7 +160,7 @@ export default function LaborDeliveryPage() {
   return (
     <div className="-mx-4 -mt-6 pb-24">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-b-[2.5rem] bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-800 px-6 pb-16 pt-11 shadow-lg">
+      <div className="relative overflow-hidden rounded-b-[2.5rem] bg-gradient-to-br from-emerald-700 via-teal-700 to-sky-800 px-6 pb-20 pt-11 shadow-lg">
         <div className="absolute -right-10 -top-10 h-52 w-52 rounded-full bg-white opacity-10 blur-3xl" />
         <div className="absolute -left-10 top-20 h-36 w-36 rounded-full bg-amber-200 opacity-10 blur-3xl" />
 
@@ -178,16 +181,22 @@ export default function LaborDeliveryPage() {
         </div>
       </div>
 
-      {/* Sticky Section Tabs (fixed 5-column grid, zero horizontal scroll) */}
-      <div className="sticky top-0 z-30 -mt-9 px-4 pb-2 pt-1">
+      {/* Sticky Section Tabs (balanced 3×2 grid, zero horizontal scroll) */}
+      <div className="sticky top-0 z-30 -mt-12 px-4 pb-2 pt-1">
         <div
           role="tablist"
           aria-label="Labor and delivery guide sections"
-          className="grid grid-cols-5 gap-1 rounded-2xl bg-white/95 p-1.5 shadow-md ring-1 ring-gray-200/80 backdrop-blur-md"
+          className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white/95 p-1.5 shadow-md ring-1 ring-gray-200/80 backdrop-blur-md"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
+            const activeStyle =
+              tab.id === 'c-section'
+                ? 'bg-sky-600 text-white shadow-xs'
+                : tab.id === 'more'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-emerald-600 text-white shadow-xs';
             return (
               <button
                 key={tab.id}
@@ -195,15 +204,13 @@ export default function LaborDeliveryPage() {
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => handleTabChange(tab.id)}
-                className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10.5px] font-semibold leading-none transition ${
+                className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition ${
                   isActive
-                    ? tab.id === 'c-section'
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'
+                    ? activeStyle
+                    : 'bg-gray-50/70 text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                 }`}
               >
-                <Icon size={16} className="shrink-0" />
+                <Icon size={14} className="shrink-0" />
                 <span className="truncate whitespace-nowrap">{tab.label}</span>
               </button>
             );
@@ -711,7 +718,7 @@ export default function LaborDeliveryPage() {
                 <div>
                   <p className="text-sm font-bold">Prepare questions for your OB/GYN</p>
                   <p className="mt-0.5 text-xs text-emerald-50/90">
-                    Open Companion chat with a prompt grounded in your profile &amp; reports.
+                    Open MIRA chat with a prompt grounded in your profile &amp; reports.
                   </p>
                 </div>
               </div>
@@ -799,6 +806,36 @@ export default function LaborDeliveryPage() {
             </div>
 
             <EmergencyCareCard profile={profile} />
+          </>
+        )}
+
+        {/* MORE TAB */}
+        {activeTab === 'more' && (
+          <>
+            <MoreTopicsSection onAskCompanion={handleAskCompanion} />
+
+            <button
+              type="button"
+              onClick={() =>
+                handleAskCompanion(
+                  'I have a question about labor, delivery, or postpartum recovery based on my pregnancy profile.',
+                )
+              }
+              className="flex w-full items-center justify-between gap-3 rounded-[2rem] bg-gradient-to-br from-indigo-600 to-teal-700 p-5 text-left text-white shadow-sm transition hover:shadow-md"
+            >
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs">
+                  <MessageCircle size={19} />
+                </div>
+                <div>
+                  <p className="text-sm font-bold">Still wondering about something?</p>
+                  <p className="mt-0.5 text-xs text-indigo-50/90">
+                    Ask MIRA anything about birth prep or recovery.
+                  </p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="shrink-0" />
+            </button>
           </>
         )}
       </div>

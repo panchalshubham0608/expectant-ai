@@ -7,8 +7,26 @@ interface GuideChapterAccordionProps {
   isExpanded: boolean;
   onToggle: () => void;
   onAskCompanion: (prompt: string) => void;
-  accent?: 'emerald' | 'sky';
+  accent?: 'emerald' | 'sky' | 'indigo';
 }
+
+const ACCENT_STYLES = {
+  emerald: {
+    badge: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70',
+    dot: 'bg-emerald-500',
+    askBtn: 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ring-1 ring-emerald-200/80',
+  },
+  sky: {
+    badge: 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70',
+    dot: 'bg-sky-500',
+    askBtn: 'bg-sky-50 text-sky-800 hover:bg-sky-100 ring-1 ring-sky-200/80',
+  },
+  indigo: {
+    badge: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70',
+    dot: 'bg-indigo-500',
+    askBtn: 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100 ring-1 ring-indigo-200/80',
+  },
+} as const;
 
 export default function GuideChapterAccordion({
   chapter,
@@ -18,14 +36,7 @@ export default function GuideChapterAccordion({
   onAskCompanion,
   accent = 'emerald',
 }: GuideChapterAccordionProps) {
-  const isSky = accent === 'sky';
-  const badgeClass = isSky
-    ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/70'
-    : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70';
-  const dotClass = isSky ? 'bg-sky-500' : 'bg-emerald-500';
-  const askBtnClass = isSky
-    ? 'bg-sky-50 text-sky-800 hover:bg-sky-100 ring-1 ring-sky-200/80'
-    : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 ring-1 ring-emerald-200/80';
+  const { badge: badgeClass, dot: dotClass, askBtn: askBtnClass } = ACCENT_STYLES[accent];
 
   return (
     <article className="overflow-hidden rounded-3xl bg-white shadow-xs ring-1 ring-gray-200/80 transition">
@@ -100,7 +111,7 @@ export default function GuideChapterAccordion({
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition ${askBtnClass}`}
             >
               <MessageCircle size={14} />
-              <span>Ask Companion about this</span>
+              <span>Ask MIRA about this</span>
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-export type DeliveryTabId = 'overview' | 'normal' | 'c-section' | 'compare' | 'partner';
+export type DeliveryTabId = 'overview' | 'normal' | 'c-section' | 'compare' | 'partner' | 'more';
 
 export type WalkthroughDeckId = 'normal-delivery' | 'c-section-delivery';
 
@@ -98,6 +98,12 @@ export interface CuratedResource {
   description: string;
   url: string;
   formatLabel: string;
+}
+
+export interface GlossaryItem {
+  term: string;
+  category: 'Labor' | 'Medical' | 'C-Section' | 'Newborn' | 'Postpartum';
+  definition: string;
 }
 
 const ALLOWED_RESOURCE_HOSTS = new Set<string>([
