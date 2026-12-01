@@ -56,8 +56,8 @@ export default function MoreTopicsSection({ onAskCompanion }: MoreTopicsSectionP
         <div>
           <h2 className="text-base font-bold text-gray-900">Optional Deep-Dive Guides</h2>
           <p className="text-xs text-gray-500">
-            {MORE_DEEP_DIVE_CHAPTERS.length} extra chapters &amp; a {DELIVERY_GLOSSARY.length}-term
-            glossary — open what you wish
+            {MORE_DEEP_DIVE_CHAPTERS.length} extra chapters with videos &amp; a{' '}
+            {DELIVERY_GLOSSARY.length}-term glossary
           </p>
         </div>
         <button

@@ -320,6 +320,12 @@ export const MORE_DEEP_DIVE_CHAPTERS: readonly GuideChapter[] = [
 
 export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
   {
+    term: 'Active management (3rd stage)',
+    category: 'Labor',
+    definition:
+      'Standard method for delivering the placenta: giving an oxytocin shot/IV shortly after baby arrives plus gentle controlled cord traction to deliver the placenta in ~5–15 minutes and lower the risk of heavy bleeding.',
+  },
+  {
     term: 'Amniotomy (ARM)',
     category: 'Labor',
     definition:
@@ -344,6 +350,12 @@ export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
       'The first thick, golden, nutrient- and antibody-rich milk your breasts produce in tiny teaspoon-sized amounts during the first few days.',
   },
   {
+    term: 'Controlled cord traction',
+    category: 'Labor',
+    definition:
+      'Gentle, steady downward pull on the umbilical cord by your provider while bracing your lower abdomen with the other hand to guide a detached placenta out smoothly.',
+  },
+  {
     term: 'Crowning',
     category: 'Labor',
     definition:
@@ -354,6 +366,12 @@ export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
     category: 'Medical',
     definition:
       'Cardiotocography / Non-Stress Test—two soft elastic belly straps that trace your baby’s heartbeat and your contraction pattern.',
+  },
+  {
+    term: 'Delayed cord clamping',
+    category: 'Newborn',
+    definition:
+      'Waiting 30–60+ seconds (or until the cord stops pulsing) after birth before clamping and cutting the umbilical cord so extra iron-rich blood transfers from the placenta to your baby.',
   },
   {
     term: 'Dilation',
@@ -383,7 +401,7 @@ export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
     term: 'Fundal massage',
     category: 'Postpartum',
     definition:
-      'Firm, brief circular presses on the top of your belly by a nurse after birth to confirm your uterus stays firm and minimize bleeding.',
+      'Firm, brief circular presses on the top of your belly by a nurse after birth to confirm your uterus stays firm and minimize bleeding where the placenta detached.',
   },
   {
     term: 'GBS (Group B Strep)',
@@ -395,7 +413,7 @@ export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
     term: 'Lochia',
     category: 'Postpartum',
     definition:
-      'Normal postpartum vaginal bleeding after BOTH normal and C-section births, gradually fading from red to pink/brown to pale cream over 4–6 weeks.',
+      'Normal postpartum vaginal bleeding after BOTH normal and C-section births (from the healing site where the placenta attached), fading from red to pink/brown to pale cream over 4–6 weeks.',
   },
   {
     term: 'Meconium',
@@ -404,16 +422,46 @@ export const DELIVERY_GLOSSARY: readonly GlossaryItem[] = [
       'Your baby’s first dark greenish-black, sticky stool. Usually passed in the first diapers; if seen in amniotic fluid, the baby team stands by for a gentle check at birth.',
   },
   {
+    term: 'Nuchal cord',
+    category: 'Labor',
+    definition:
+      'When the umbilical cord is loosely looped around baby’s neck at delivery—very common (~1 in 3 births) and usually slipped right over the head or shoulders in seconds.',
+  },
+  {
     term: 'Perineum',
     category: 'Labor',
     definition:
       'The stretchable skin and muscle area between the vagina and rectum; warm compresses and slow crowning help protect it.',
   },
   {
+    term: 'Physiological (expectant) 3rd stage',
+    category: 'Labor',
+    definition:
+      'Delivering the placenta naturally without routine oxytocin medication or cord pulling—relying on your own contractions, skin-to-skin hormones, and gravity (typically 15–60 min).',
+  },
+  {
+    term: 'Placenta (afterbirth)',
+    category: 'Labor',
+    definition:
+      'The temporary, dinner-plate-sized organ that transfers oxygen and nutrients to baby through the umbilical cord during pregnancy; delivered as Part 2 of every birth (normal or C-section).',
+  },
+  {
     term: 'PROM / PPROM',
     category: 'Labor',
     definition:
       'Prelabor Rupture of Membranes—water breaking before contractions start (at 37+ weeks = PROM; before 37 weeks = PPROM).',
+  },
+  {
+    term: 'Restitution',
+    category: 'Labor',
+    definition:
+      'The gentle, natural sideways turn baby’s head makes right after being born so their shoulders line up smoothly with the pelvis to emerge next.',
+  },
+  {
+    term: 'Retained placenta',
+    category: 'Medical',
+    definition:
+      'When the placenta (or a small fragment) has not detached and delivered within ~30–60 minutes after birth (~1–3% of vaginal births). Managed safely with bladder emptying, oxytocin, or gentle removal under anesthesia.',
   },
   {
     term: 'Spinal block',

@@ -106,6 +106,27 @@ export interface GlossaryItem {
   definition: string;
 }
 
+export type CuratedVideoFormat =
+  | '3D Animation'
+  | 'Hospital Guide'
+  | 'OB/GYN'
+  | 'Midwife / RN'
+  | 'Physio Demo'
+  | 'Birth Support';
+
+export interface CuratedVideo {
+  id: string;
+  youtubeId: string;
+  tab: DeliveryTabId;
+  topicKey: string;
+  title: string;
+  source: string;
+  durationLabel: string;
+  format: CuratedVideoFormat;
+  takeaway: string;
+  contentNote?: string;
+}
+
 const ALLOWED_RESOURCE_HOSTS = new Set<string>([
   'www.nhs.uk',
   'nhs.uk',
@@ -124,6 +145,7 @@ const ALLOWED_VIDEO_HOSTS = new Set<string>([
 ]);
 
 const SAFE_VIDEO_FILENAME_REGEX = /^[a-z0-9][a-z0-9-]*\.(?:mp4|webm)$/;
+const YOUTUBE_VIDEO_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
 
 /**
  * Validates curated external resource links against an explicit HTTPS host allow-list.
@@ -141,6 +163,45 @@ export const getSafeResourceUrl = (rawUrl: string): string | null => {
   } catch {
     return null;
   }
+};
+
+/**
+ * Validates a YouTube video ID against YouTube's strict 11-character identifier format.
+ */
+export const isValidYouTubeVideoId = (videoId: string): boolean =>
+  YOUTUBE_VIDEO_ID_REGEX.test(videoId.trim());
+
+/**
+ * Builds a privacy-enhanced YouTube embed URL (`youtube-nocookie.com`) for a validated video ID.
+ * Fails closed (`null`) for any input that does not strictly match an 11-character ID.
+ */
+export const getSafeYouTubeEmbedUrl = (videoId: string): string | null => {
+  const trimmed = videoId.trim();
+  if (!YOUTUBE_VIDEO_ID_REGEX.test(trimmed)) return null;
+  const params = new URLSearchParams({
+    autoplay: '1',
+    rel: '0',
+    modestbranding: '1',
+  });
+  return `https://www.youtube-nocookie.com/embed/${trimmed}?${params.toString()}`;
+};
+
+/**
+ * Builds a canonical HTTPS YouTube watch URL for opening a validated video externally.
+ */
+export const getSafeYouTubeWatchUrl = (videoId: string): string | null => {
+  const trimmed = videoId.trim();
+  if (!YOUTUBE_VIDEO_ID_REGEX.test(trimmed)) return null;
+  return `https://www.youtube.com/watch?v=${trimmed}`;
+};
+
+/**
+ * Builds an HTTPS `i.ytimg.com` poster thumbnail URL for a validated YouTube video ID.
+ */
+export const getSafeYouTubeThumbnailUrl = (videoId: string): string | null => {
+  const trimmed = videoId.trim();
+  if (!YOUTUBE_VIDEO_ID_REGEX.test(trimmed)) return null;
+  return `https://i.ytimg.com/vi/${trimmed}/hqdefault.jpg`;
 };
 
 /**

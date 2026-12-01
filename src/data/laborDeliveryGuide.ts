@@ -483,59 +483,82 @@ export const NORMAL_DELIVERY_CHAPTERS: readonly GuideChapter[] = [
   },
   {
     id: 'normal-stage-2-pushing',
-    tag: 'Stage 2',
+    tag: 'Stage 2 · Part 1 of Delivery',
     title: 'Pushing & Birth of Your Baby',
     timing: 'Typically 20 min – 3 hours (first birth)',
     summary:
-      'At full 10 cm dilation, your baby rotates and glides down the birth canal with the help of contractions and your pushes.',
+      'Delivery Part 1: at full 10 cm dilation, your baby rotates through your pelvis and is born—head first, then shoulders, then body.',
     sections: [
       {
-        heading: 'What happens during pushing',
+        heading: 'Getting ready & pushing',
         points: [
-          'Your care team may let you "labor down" briefly (letting contractions move baby lower) before active pushing, especially with an epidural.',
-          'Each push lasts during a contraction, followed by 1–3 minutes of complete rest to catch your breath.',
-          'Common pushing positions include semi-reclined, side-lying, upright/squatting bar, or hands-and-knees depending on comfort and monitoring.',
+          'Your care team may let you "labor down" briefly (letting contractions move baby lower on their own) before active pushing, especially with an epidural.',
+          'You push during each contraction—either instinctively as you feel downward urge ("spontaneous pushing") or guided by your team—then rest completely for 1–3 minutes between waves to catch your breath.',
+          'Helpful positions include semi-reclined, side-lying (great with an epidural), upright/squatting bar, or hands-and-knees depending on comfort and monitoring.',
         ],
       },
       {
-        heading: 'Crowning & delivery',
+        heading: 'How your baby is delivered, step by step',
         points: [
-          'As baby’s head becomes visible ("crowning"), you may feel a brief intense warm stretching sensation ("ring of fire") if unmedicated.',
-          'Your doctor or midwife may ask you to pause and take gentle short pants so tissues stretch slowly and gently.',
-          'A warm compress on the perineum is often used to reduce the chance of tearing. Baby’s head is born first, then shoulders follow quickly.',
+          '1. Descent & rotation: Baby’s chin tucks to their chest as contractions guide them down the birth canal—usually turning to face your back for the smoothest fit.',
+          '2. Crowning & "ring of fire": The widest part of baby’s head stays visible at the opening between pushes. Unmedicated, this feels like a brief intense warm stretch. Your provider may hold a warm, wet compress against your perineum and ask you to pause and take short "pant/blow" breaths so tissues stretch slowly.',
+          '3. Head is born: Forehead, nose, mouth, and chin glide out gently. Your provider quickly checks if the umbilical cord is loosely looped around the neck (a "nuchal cord"—very common, ~1 in 3 births—usually slipped right over in seconds).',
+          '4. Shoulders turn & emerge ("restitution"): Baby naturally turns sideways to face your inner thigh so the top shoulder slips under your pubic bone, followed right away by the bottom shoulder.',
+          '5. Body glides out: With zero bone left wider than the shoulders, the rest of baby’s slippery body slides out effortlessly in seconds—often right up onto your warm belly or chest.',
+          '6. Drying, first cry & cord clamping: Your team dries baby warmly (which stimulates crying and breathing). When baby is doing well, delayed cord clamping (30–60+ seconds or until pulsing slows) lets extra iron-rich blood flow in before the cord is clamped and cut—often by your partner if they’d like.',
         ],
       },
     ],
+    goodToKnow:
+      'Birth isn’t quite finished the moment baby cries: every delivery has two parts—your baby first (Stage 2), and then the placenta / "afterbirth" right after (Stage 3). The good news? Delivering the soft, boneless placenta is dramatically gentler and faster.',
     askCompanionPrompt:
-      'What should I know about pushing techniques and protecting the perineum during a vaginal delivery?',
+      'Walk me through each step of delivering the baby during Stage 2, including pushing techniques, perineal protection, and delayed cord clamping.',
   },
   {
     id: 'normal-stage-3-placenta',
-    tag: 'Stage 3',
+    tag: 'Stage 3 · Part 2 of Delivery',
     title: 'Delivering the Placenta & The Golden Hour',
-    timing: 'Typically 5–30 minutes after birth',
+    timing: 'Typically 5–30 minutes after baby (up to 60 min if unmedicated)',
     summary:
-      'After your baby arrives, your uterus gently contracts to release and deliver the placenta while you begin bonding.',
+      'Delivery Part 2: after baby arrives, mild contractions detach and deliver the temporary organ ("afterbirth") that nourished baby for nine months.',
     sections: [
       {
-        heading: 'Afterbirth & checks',
+        heading: 'How the placenta detaches & what it feels like',
         points: [
-          'Delayed cord clamping (often 30–60+ seconds) is commonly practiced when baby is doing well, transferring extra iron-rich blood.',
-          'Many hospitals offer a quick medication (oxytocin) after birth to help the uterus contract firmly and reduce heavy bleeding.',
-          'One mild push delivers the soft placenta—much easier than birthing the baby. Your provider checks that it is complete and repairs any tear using local numbing.',
+          'Now that your baby is out, your uterus shrinks sharply and keeps contracting mildly. Because the placenta (roughly dinner-plate sized, ~500–700 g / 1–1.5 lb) cannot shrink with it, it cleanly peels away from the spongy uterine wall.',
+          'Classic signs of separation your provider watches for: a small fresh gush of blood, the umbilical cord visibly lengthening, and your uterus rising and feeling rounder and firmer.',
+          'What it feels like: soft and completely boneless—most parents describe mild period-like cramps, a brief warm squishy sliding sensation with one gentle push, and immediate relief while distracted by holding baby.',
+        ],
+      },
+      {
+        heading: 'Two ways the placenta can be delivered',
+        points: [
+          'Active management (most common & widely recommended): Right as baby’s shoulder is born or minutes after, you receive a quick oxytocin (Pitocin / Syntocinon) shot in the thigh or through your IV. Once the uterus contracts firmly, your provider applies gentle, steady tug on the cord ("controlled cord traction") while bracing your lower belly with their other hand. Usually takes 5–15 minutes and significantly lowers the risk of heavy postpartum bleeding.',
+          'Physiological / natural (expectant) management: An option in uncomplicated, low-risk births if you prefer no routine medication or cord pulling. Your own natural oxytocin (boosted by skin-to-skin contact and early nursing), sitting slightly upright (gravity), and mild contractions separate and push the placenta out. Typically takes 15–60 minutes; your team will switch to active management if bleeding picks up or it takes too long.',
+        ],
+      },
+      {
+        heading: 'What your team checks right after the placenta arrives',
+        points: [
+          'Inspecting the placenta & sac: Your provider carefully examines both sides of the placenta, the amniotic membranes, and the 3 umbilical cord vessels (2 arteries, 1 vein) to confirm everything came out intact and nothing was left behind.',
+          'Fundal check (belly massage): A nurse presses firmly on your lower belly every ~15 minutes at first to ensure your uterus stays hard like a grapefruit. Firm contraction squeezes shut the open blood vessels where the placenta was attached—that internal healing site is what causes normal postpartum bleeding (lochia) for 4–6 weeks.',
+          'Checking & repairing tears: Using local numbing medicine (or your existing epidural), your provider checks gently for any vaginal or perineal tears and places thin dissolvable stitches if needed.',
+          'If the placenta is slow to release (retained placenta): Uncommon (~1–3% of vaginal births). If it hasn’t delivered within ~30–60 minutes, the team first tries emptying your bladder, skin-to-skin/nursing, or extra oxytocin. If part remains firmly attached, an OB/GYN gently removes it manually under strong anesthesia (epidural top-up or spinal) along with antibiotics to prevent infection.',
         ],
       },
       {
         heading: 'The Golden Hour',
         points: [
-          'Placing baby bare-skin to bare-skin on your chest helps steady their temperature, heart rate, breathing, and blood sugar.',
-          'Routine weighing and footprints can often wait until after the first hour of cuddling and first attempt at feeding.',
+          'Placing baby bare-skin to bare-skin on your chest helps steady their temperature, heart rate, breathing, and blood sugar—and naturally releases oxytocin to help deliver the placenta and shrink your uterus.',
+          'Routine weighing, measuring, and footprints can often wait until after the first hour of cuddling and first attempt at feeding.',
           'Postpartum shivering is very common from adrenaline and hormone shifts—ask for a warm blanket.',
         ],
       },
     ],
+    goodToKnow:
+      'Curious to see the "tree of life" that grew your baby? Just ask—midwives and OB/GYNs are happily used to giving a quick 30-second tour of your placenta and amniotic sac before discarding it (or follow hospital policy if you have cultural or cord-blood banking plans).',
     askCompanionPrompt:
-      'What happens during the Golden Hour and delayed cord clamping after a normal delivery?',
+      'Compare active vs. physiological delivery of the placenta, explain why fundal massages are done, and tell me what happens during the Golden Hour.',
   },
   {
     id: 'normal-pain-relief',
@@ -716,11 +739,11 @@ export const CSECTION_DELIVERY_CHAPTERS: readonly GuideChapter[] = [
   },
   {
     id: 'csection-or',
-    tag: 'Inside the OR',
+    tag: 'Inside the OR · Baby & Placenta',
     title: 'What Happens Inside the Operating Room',
-    timing: 'Baby born: ~10–15 min · Total time: ~45–60 min',
+    timing: 'Baby: ~10–15 min · Placenta: +1–3 min · Total time: ~45–60 min',
     summary:
-      'The delivery itself is surprisingly fast; most of the time in the room is spent calmly preparing and carefully closing afterward.',
+      'Both deliveries—baby first, then placenta—happen within minutes through the same low incision; most of the time in the room is spent calmly preparing and carefully closing.',
     sections: [
       {
         heading: 'Who is in the room',
@@ -732,19 +755,45 @@ export const CSECTION_DELIVERY_CHAPTERS: readonly GuideChapter[] = [
         ],
       },
       {
-        heading: 'The procedure step by step',
+        heading: 'Opening & reaching your baby (~5–10 min)',
         points: [
-          'Your belly is cleaned with warm antiseptic and covered with sterile drapes, including a neat chest-high screen.',
-          'The surgeon makes a low horizontal "bikini-line" incision just above the pubic hairline, gently separates the abdominal muscles (they are usually parted rather than cut), and opens the lower uterus.',
-          'You will feel firm pushing, tugging, or rocking sensations—especially right as baby is guided out—but you should NOT feel sharp pain.',
-          'After baby and the placenta are delivered, the surgeon carefully closes the uterus and abdominal layers with dissolvable stitches (and skin stitches, glue, or staples).',
+          'Your belly is cleaned with warm antiseptic, draped with sterile sheets, and shielded by a neat chest-high screen.',
+          'Before starting, your team double-checks numbness with a gentle cold or pinch test so you feel zero sharp pain.',
+          'The surgeon makes a low horizontal "bikini-line" skin incision (~10–15 cm / 4–6 in) just above the pubic hairline, opens the underlying fascia, gently parts (stretches apart rather than cuts) the vertical abdominal muscles, shifts the bladder safely downward, and opens the lower uterus.',
+          'Amniotic fluid is suctioned away—you’ll hear a loud whooshing or slurping sound, which is completely normal.',
+        ],
+      },
+      {
+        heading: 'Delivery Part 1: Delivering your baby (~1–3 min)',
+        points: [
+          'The surgeon cradles baby’s head (or bottom, if breech) inside the uterus while the assisting doctor presses firmly downward on the very top of your belly/ribcage ("fundal pressure").',
+          'Expect strong pushing, rocking, or a brief heavy "washing-machine" pressure for ~15–60 seconds—but never sharp pain—followed by a sudden lightness and your baby’s first cry!',
+          'When baby is doing well, delayed cord clamping (30–60 seconds) is often still done before clamping and cutting the umbilical cord and bringing baby to the warm crib or beside you.',
+        ],
+      },
+      {
+        heading: 'Delivery Part 2: Delivering the placenta (~1–3 min)',
+        points: [
+          'As soon as baby is born, your anesthesiologist starts IV oxytocin (Pitocin) to help your uterus shrink firmly and limit bleeding.',
+          'Through the exact same uterine opening, the surgeon gently delivers the placenta—usually with gentle traction on the cord rather than forceful peeling.',
+          'The surgeon wipes and inspects the inside of your uterus with sterile gauze to confirm zero placenta or membrane fragments remain.',
+          'You may feel another brief wave of light tugging or pressure—and sometimes momentary nausea from the hormone/pressure shift. Tell your anesthesiologist immediately; quick IV medicine settles it in seconds.',
+        ],
+      },
+      {
+        heading: 'Careful closing (~25–40 min)',
+        points: [
+          'Most of your time in the OR happens after both baby and placenta are already out—this is often when your partner brings swaddled baby right beside your cheek!',
+          'The surgeon checks nearby tissues, repairs the uterine opening with strong dissolvable stitches, confirms bleeding is minimal, and closes the abdominal layers.',
+          'The outer skin is finished with dissolvable hidden stitches, surgical glue, Steri-Strips, or staples and covered with a sterile dressing.',
+          'At the end, the doctor gives a brief, firm press on your lower belly to confirm the uterus is hard and clear initial blood—remember, normal vaginal bleeding (lochia) still happens for 4–6 weeks because of the internal site where the placenta was attached.',
         ],
       },
     ],
     goodToKnow:
       'Ask your hospital if they support "gentle / family-centered C-section" touches: soothing playlist, keeping one arm freer from monitoring wires, lowering the drape slightly at birth, or early skin-to-skin.',
     askCompanionPrompt:
-      'What "gentle C-section" preferences are reasonable to discuss with my OB/GYN and hospital team?',
+      'Walk me through each phase inside the C-section OR—including how baby and then the placenta are delivered—and what "gentle C-section" options I can ask for.',
   },
   {
     id: 'csection-first-moments',
@@ -824,6 +873,16 @@ export const NORMAL_VS_CSECTION_COMPARISON: readonly ComparisonRow[] = [
     aspect: 'Duration of birth',
     normal: 'Active labor + pushing often spans 6–18+ hours for a first baby (varies widely).',
     cSection: 'Total OR time is ~45–60 minutes; baby is typically born in the first 10–15 minutes.',
+  },
+  {
+    aspect: 'Delivery Part 1: How baby arrives',
+    normal: 'At 10 cm dilation, contractions and pushing guide baby down the birth canal—head crowns & emerges first, then shoulders rotate out, then the body slips right out.',
+    cSection: 'Through a low horizontal incision, the surgeon cradles baby while an assistant applies brief firm downward pressure at the top of your belly to lift baby out (~1–3 min).',
+  },
+  {
+    aspect: 'Delivery Part 2: How placenta arrives',
+    normal: '5–30 min after baby (up to 60 min unmedicated): mild contractions detach it, delivered via active management (oxytocin + gentle cord traction) or a natural gentle push.',
+    cSection: '1–3 min after baby: IV oxytocin is started and the surgeon gently removes the placenta through the exact same uterine opening, then wipes the uterus clear before closing.',
   },
   {
     aspect: 'Anesthesia & alertness',
@@ -998,10 +1057,9 @@ export const PARTNER_PHASE_CARDS: readonly PartnerPhaseCard[] = [
 ];
 
 /**
- * Curated external references:
- * - Direct `official-guide` links are live-verified NHS patient-education pages.
- * - `video-search` links open verified YouTube clinician search queries (avoiding
- *   unverified or fragile hardcoded third-party video IDs).
+ * Curated official written patient-education guides (live-verified NHS pages).
+ * Playable, embed-verified clinician & 3D animation YouTube videos live in
+ * `src/data/laborCuratedVideos.ts` and are embedded inline beside every topic.
  */
 export const CURATED_RESOURCES: readonly CuratedResource[] = [
   {
@@ -1038,17 +1096,6 @@ export const CURATED_RESOURCES: readonly CuratedResource[] = [
     formatLabel: 'Verified Guide',
   },
   {
-    id: 'yt-stages-animation',
-    tab: 'normal',
-    kind: 'video-search',
-    title: 'Stages of labor medical animations',
-    source: 'YouTube · Mayo Clinic & Clinicians',
-    description:
-      'Browse clinician-reviewed animated walkthroughs showing dilation, effacement, and baby descending through the pelvis.',
-    url: 'https://www.youtube.com/results?search_query=Mayo+Clinic+stages+of+labor+animation',
-    formatLabel: 'Clinician Videos',
-  },
-  {
     id: 'nhs-csection',
     tab: 'c-section',
     kind: 'official-guide',
@@ -1058,38 +1105,5 @@ export const CURATED_RESOURCES: readonly CuratedResource[] = [
       'Detailed hospital walkthrough of preparing for a C-section, spinal/epidural anesthesia, the operation, and recovery.',
     url: 'https://www.nhs.uk/conditions/caesarean-section/what-happens/',
     formatLabel: 'Verified Guide',
-  },
-  {
-    id: 'yt-csection-walkthrough',
-    tab: 'c-section',
-    kind: 'video-search',
-    title: 'What to expect during a planned C-section',
-    source: 'YouTube · NHS & Hospital Tours',
-    description:
-      'Browse official hospital theatre walkthrough videos filmed with midwives, OB/GYNs, and anesthetists.',
-    url: 'https://www.youtube.com/results?search_query=NHS+what+to+expect+planned+caesarean+section',
-    formatLabel: 'Clinician Videos',
-  },
-  {
-    id: 'yt-csection-recovery',
-    tab: 'c-section',
-    kind: 'video-search',
-    title: 'C-section recovery & gentle movement tips',
-    source: 'YouTube · Cleveland Clinic & OB/GYNs',
-    description:
-      'Practical video guidance on log-rolling out of bed, incision care, scar healing, and early postpartum movement.',
-    url: 'https://www.youtube.com/results?search_query=Cleveland+Clinic+C-section+recovery+tips',
-    formatLabel: 'Clinician Videos',
-  },
-  {
-    id: 'yt-normal-vs-csection',
-    tab: 'compare',
-    kind: 'video-search',
-    title: 'Vaginal birth vs. C-section explained by OB/GYNs',
-    source: 'YouTube · Board-Certified OB/GYNs',
-    description:
-      'Watch calm, evidence-based clinician comparisons covering recovery, pain relief, and preparing for either path.',
-    url: 'https://www.youtube.com/results?search_query=OB+GYN+vaginal+birth+vs+c-section+what+to+expect',
-    formatLabel: 'Clinician Videos',
   },
 ];

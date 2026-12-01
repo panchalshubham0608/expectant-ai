@@ -1,21 +1,24 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { differenceInDays, format, startOfDay } from 'date-fns';
 import {
   AlertTriangle,
   Baby,
   BookOpen,
+  Calendar,
   CheckCircle2,
   ChevronRight,
   Clock,
   Compass,
+  Heart,
   HeartHandshake,
   Info,
   Layers,
   MessageCircle,
+  Phone,
   Play,
   Scale,
   ShieldAlert,
-  Sparkles,
   Stethoscope,
   XCircle,
 } from 'lucide-react';
@@ -35,12 +38,14 @@ import {
   PRE_LABOR_SIGNS,
   URGENT_SIGNS,
 } from '../data/laborDeliveryGuide';
+import { getVideosForTopic } from '../data/laborCuratedVideos';
 import type { DeliveryTabId, MythDeliveryScope } from '../models/laborDelivery';
 import NarratedWalkthroughPlayer from '../components/labor/NarratedWalkthroughPlayer';
 import EmergencyCareCard from '../components/labor/EmergencyCareCard';
 import ResourceLinkCard from '../components/labor/ResourceLinkCard';
 import GuideChapterAccordion from '../components/labor/GuideChapterAccordion';
 import MoreTopicsSection from '../components/labor/MoreTopicsSection';
+import { CuratedVideoList } from '../components/labor/CuratedVideoCard';
 
 const TABS: readonly {
   id: DeliveryTabId;
@@ -84,10 +89,6 @@ export default function LaborDeliveryPage() {
   const normalResources = useMemo(() => CURATED_RESOURCES.filter((r) => r.tab === 'normal'), []);
   const csectionResources = useMemo(
     () => CURATED_RESOURCES.filter((r) => r.tab === 'c-section'),
-    [],
-  );
-  const compareResources = useMemo(
-    () => CURATED_RESOURCES.filter((r) => r.tab === 'compare'),
     [],
   );
 
@@ -156,6 +157,57 @@ export default function LaborDeliveryPage() {
   const weeksLeft = currentWeek > 0 && currentWeek <= 40 ? 40 - currentWeek : null;
   const goNowSigns = URGENT_SIGNS.filter((sign) => sign.urgency === 'go-now');
   const callNowSigns = URGENT_SIGNS.filter((sign) => sign.urgency === 'call-now');
+
+  const firstName = profile.fullName?.trim().split(/\s+/)[0] || '';
+  const hasActiveJourney = Boolean(age && !age.isFuture && age.totalDays >= 0);
+  const progressPercent = hasActiveJourney && age
+    ? Math.min(100, Math.max(0, Math.round((age.totalDays / 280) * 100)))
+    : null;
+
+  const rawDueDate = profile.expectedDueDate?.trim() || '';
+  const parsedDueDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDueDate)
+    ? new Date(`${rawDueDate}T00:00:00`)
+    : null;
+  const validDueDate =
+    parsedDueDate && !Number.isNaN(parsedDueDate.getTime()) ? parsedDueDate : null;
+  const formattedDueDate = validDueDate ? format(validDueDate, 'MMM d, yyyy') : null;
+
+  const daysToGo = validDueDate
+    ? differenceInDays(validDueDate, startOfDay(new Date()))
+    : hasActiveJourney && age
+      ? 280 - age.totalDays
+      : null;
+
+  const timeToGoLabel = (() => {
+    if (daysToGo === null) return null;
+    if (daysToGo < 0) return 'Any day now';
+    if (daysToGo === 0) return 'Due today!';
+    if (daysToGo === 1) return '1 day to go';
+    const remWeeks = Math.floor(daysToGo / 7);
+    const remDays = daysToGo % 7;
+    if (remWeeks === 0) return `${remDays} days to go`;
+    if (remDays === 0) return `${remWeeks} ${remWeeks === 1 ? 'wk' : 'wks'} to go`;
+    return `${remWeeks}w ${remDays}d to go`;
+  })();
+
+  const journeyStageLabel = (() => {
+    if (!hasActiveJourney || !age) return 'Your Birth Journey';
+    if (age.weeks >= 41) return 'Late Term';
+    if (age.weeks >= 39) return 'Full Term';
+    if (age.weeks >= 37) return 'Early Term';
+    if (age.weeks >= 28) return '3rd Trimester';
+    if (age.weeks >= 14) return '2nd Trimester';
+    return '1st Trimester';
+  })();
+
+  const congratsTitle = (() => {
+    const nameSuffix = firstName ? `, ${firstName}` : '';
+    if (!hasActiveJourney || !age) return `Congratulations on your journey${nameSuffix}!`;
+    if (age.weeks >= 40) return `You made it to due time${nameSuffix}!`;
+    if (age.weeks >= 37) return `Almost time to meet baby${nameSuffix}!`;
+    if (age.weeks >= 28) return `You’ve come so far${nameSuffix}!`;
+    return `Congratulations${nameSuffix}!`;
+  })();
 
   return (
     <div className="-mx-4 -mt-6 pb-24">
@@ -232,19 +284,208 @@ export default function LaborDeliveryPage() {
         {/* OVERVIEW TAB */}
         {activeTab === 'overview' && (
           <>
+            {/* Warm Welcome, Current Journey & Brief Delivery Intro */}
+            <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-50/90 via-white to-amber-50/70 p-5 shadow-xs ring-1 ring-emerald-200/70">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-amber-200/30 blur-2xl" />
+              <div className="relative z-10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 ring-1 ring-emerald-600/15">
+                    <Heart size={10} className="fill-emerald-600 text-emerald-600" />
+                    <span>{journeyStageLabel}</span>
+                  </span>
+                  {formattedDueDate && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gray-500">
+                      <Calendar size={11} className="text-teal-600" />
+                      <span>Due {formattedDueDate}</span>
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="mt-2 text-lg font-bold leading-snug text-gray-900">
+                  {congratsTitle}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                  Every week of growing your baby is something to celebrate. Delivery is simply the
+                  joyful finish line where you finally meet your little one—whether through a normal
+                  vaginal birth or a C-section—supported every step of the way by your care team.
+                </p>
+
+                {hasActiveJourney && age && (
+                  <div className="mt-4 rounded-2xl bg-white/90 p-3.5 shadow-2xs ring-1 ring-emerald-100">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Where you are
+                        </p>
+                        <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
+                          Week {age.weeks}
+                          {age.days > 0 ? `, Day ${age.days}` : ''}
+                        </p>
+                        {progressPercent !== null && (
+                          <p className="text-[11px] text-gray-500">{progressPercent}% of 40 weeks</p>
+                        )}
+                      </div>
+                      {timeToGoLabel && (
+                        <div className="border-l border-gray-100 pl-3">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                            Time to go
+                          </p>
+                          <p className="mt-0.5 text-sm font-extrabold text-teal-800">
+                            {timeToGoLabel}
+                          </p>
+                          {daysToGo !== null && daysToGo >= 7 && (
+                            <p className="text-[11px] text-gray-500">~{daysToGo} days left</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {progressPercent !== null && (
+                      <div className="mt-3">
+                        <div
+                          role="progressbar"
+                          aria-label="Pregnancy progress toward 40 weeks"
+                          aria-valuenow={progressPercent}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          className="h-2 w-full overflow-hidden rounded-full bg-emerald-100/80"
+                        >
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-500"
+                            style={{ width: `${progressPercent}%` }}
+                          />
+                        </div>
+                        <div className="mt-1 flex justify-between text-[10px] font-medium text-gray-400">
+                          <span>Start</span>
+                          <span>Full term · 39–40 wks</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
+                  Take this guide at your own pace—use the tabs above whenever you&apos;re ready to
+                  explore step-by-step normal birth, C-section, side-by-side comparisons, or partner
+                  tips.
+                </p>
+              </div>
+            </section>
+
+            {/* First Things First: Two Parts of Delivery (Baby, Then Placenta) */}
+            <section className="rounded-[2rem] bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 p-5 shadow-xs ring-1 ring-gray-200/80">
+              <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800 ring-1 ring-teal-200/70">
+                First Things First
+              </span>
+              <h2 className="mt-1.5 text-base font-bold text-gray-900">
+                Birth Happens in Two Deliveries
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-gray-600">
+                Before diving into the details, here&apos;s something reassuring many first-time
+                parents don&apos;t hear early enough—whether you have a normal birth or a
+                C-section, you deliver twice, in order:
+              </p>
+
+              <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+                <div className="rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-emerald-200/70">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-extrabold text-white">
+                      1
+                    </span>
+                    <h3 className="text-sm font-bold text-gray-900">Your Baby</h3>
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-gray-600">
+                    <li>
+                      <span className="font-semibold text-emerald-800">Normal:</span> At 10 cm
+                      dilation, pushing guides baby out—head first, then shoulders turn, then body
+                      glides out.
+                    </li>
+                    <li>
+                      <span className="font-semibold text-sky-800">C-section:</span> Gently lifted
+                      through a low horizontal incision (~10–15 min after starting).
+                    </li>
+                    <li>
+                      <span className="font-semibold text-gray-800">Next:</span> Drying, first cry,
+                      and delayed cord clamping (30–60+ sec when stable).
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="rounded-2xl bg-white p-3.5 shadow-xs ring-1 ring-sky-200/70">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-extrabold text-white">
+                      2
+                    </span>
+                    <h3 className="text-sm font-bold text-gray-900">
+                      The Placenta (&ldquo;Afterbirth&rdquo;)
+                    </h3>
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-gray-600">
+                    <li>
+                      <span className="font-semibold text-emerald-800">Normal:</span> Soft,
+                      boneless organ peels away 5–30 min later (with oxytocin + gentle cord
+                      traction, or a mild natural push).
+                    </li>
+                    <li>
+                      <span className="font-semibold text-sky-800">C-section:</span> Gently removed
+                      through the <em>same</em> opening 1–3 min after baby before closing.
+                    </li>
+                    <li>
+                      <span className="font-semibold text-gray-800">Afterward:</span> Team checks
+                      it&apos;s complete &amp; presses your belly to keep the uterus firm.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <p className="mt-3 rounded-2xl bg-amber-50/80 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-950 ring-1 ring-amber-200/60">
+                <span className="font-bold">Good to know: </span>
+                Delivering the placenta is much gentler than birthing your baby. Where it detaches
+                leaves a temporary internal healing site inside your uterus—which is why normal
+                postpartum bleeding (<span className="font-semibold">lochia</span>) lasts 4–6 weeks
+                after <em>both</em> normal and C-section births.
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpandedNormalIds((prev) => ({
+                      ...prev,
+                      'normal-stage-2-pushing': true,
+                      'normal-stage-3-placenta': true,
+                    }));
+                    handleTabChange('normal');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/80 transition hover:bg-emerald-100"
+                >
+                  <span>Full Normal steps</span>
+                  <ChevronRight size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpandedCsectionIds((prev) => ({
+                      ...prev,
+                      'csection-or': true,
+                    }));
+                    handleTabChange('c-section');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-3 py-1.5 text-[11px] font-bold text-sky-800 ring-1 ring-sky-200/80 transition hover:bg-sky-100"
+                >
+                  <span>Full C-Section steps</span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+            </section>
+
             {/* Dual Visual Walkthrough Launchers */}
             <section className="space-y-2.5">
-              <div className="flex items-center justify-between px-1">
-                <div>
-                  <h2 className="text-base font-bold text-gray-900">Visual Walkthroughs</h2>
-                  <p className="text-xs text-gray-500">
-                    Same-theme illustrated stories with voiceover &amp; captions
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70">
-                  <Sparkles size={11} />
-                  <span>Offline-ready</span>
-                </span>
+              <div className="px-1">
+                <h2 className="text-base font-bold text-gray-900">Visual Walkthroughs</h2>
+                <p className="text-xs text-gray-500">
+                  Same-theme illustrated stories with voiceover &amp; captions
+                </p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -295,9 +536,6 @@ export default function LaborDeliveryPage() {
                 ))}
               </div>
             </section>
-
-            {/* Hospital & Emergency Quick Access */}
-            <EmergencyCareCard profile={profile} />
 
             {/* 5-1-1 Rule & COAT Water Check */}
             <section className="rounded-[2rem] bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/70 p-5 shadow-xs ring-1 ring-emerald-200/70">
@@ -356,6 +594,13 @@ export default function LaborDeliveryPage() {
                 Check with your OB/GYN if you live far from the hospital, have had a previous birth,
                 tested GBS-positive, or have a planned C-section—they may want you in earlier.
               </p>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('overview-511')}
+                heading="Quick Explainer"
+                accent="emerald"
+                className="mt-3.5"
+              />
             </section>
 
             {/* Pre-Labor Signs */}
@@ -380,6 +625,13 @@ export default function LaborDeliveryPage() {
                   </div>
                 ))}
               </div>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('overview-early-signs')}
+                heading="Watch & Understand"
+                accent="emerald"
+                className="mt-3.5"
+              />
             </section>
 
             {/* Braxton Hicks vs True Labor */}
@@ -421,6 +673,13 @@ export default function LaborDeliveryPage() {
                   </div>
                 ))}
               </div>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('overview-braxton')}
+                heading="Watch & Understand"
+                accent="emerald"
+                className="mt-3.5"
+              />
             </section>
 
             {/* Urgent Red Flags */}
@@ -475,11 +734,40 @@ export default function LaborDeliveryPage() {
                   </div>
                 ))}
               </div>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('overview-urgent')}
+                heading="Know the Warning Signs"
+                accent="rose"
+                className="mt-4"
+              />
+
+              <button
+                type="button"
+                onClick={() => handleTabChange('partner')}
+                className="mt-3 flex w-full items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 ring-1 ring-slate-200/80 transition hover:bg-slate-100"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Phone size={13} className="shrink-0 text-teal-600" />
+                  <span>View saved hospital &amp; emergency contacts</span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-teal-700">
+                  <span>Partner tab</span>
+                  <ChevronRight size={13} />
+                </span>
+              </button>
             </section>
 
-            {/* Verified Reading */}
+            {/* Featured Prep Animation & Verified Reading */}
             <section className="space-y-2.5">
-              <h2 className="px-1 text-sm font-bold text-gray-900">Verified Reference</h2>
+              <h2 className="px-1 text-sm font-bold text-gray-900">
+                Preparing for Birth &amp; Verified Reference
+              </h2>
+              <CuratedVideoList
+                videos={getVideosForTopic('overview-prep')}
+                variant="featured"
+                accent="emerald"
+              />
               {overviewResources.map((resource) => (
                 <ResourceLinkCard key={resource.id} resource={resource} />
               ))}
@@ -496,7 +784,8 @@ export default function LaborDeliveryPage() {
               <div>
                 <h2 className="text-base font-bold text-gray-900">Complete Stage-by-Stage Guide</h2>
                 <p className="text-xs text-gray-500">
-                  {NORMAL_DELIVERY_CHAPTERS.length} detailed chapters from early labor to recovery
+                  {NORMAL_DELIVERY_CHAPTERS.length} detailed chapters with videos from early labor
+                  to recovery
                 </p>
               </div>
               <button
@@ -524,8 +813,13 @@ export default function LaborDeliveryPage() {
 
             <section className="space-y-2.5 pt-2">
               <h2 className="px-1 text-sm font-bold text-gray-900">
-                Trusted Guides &amp; Clinician Videos
+                3D Overview &amp; Verified Reading
               </h2>
+              <CuratedVideoList
+                videos={getVideosForTopic('normal-overview')}
+                variant="featured"
+                accent="emerald"
+              />
               {normalResources.map((resource) => (
                 <ResourceLinkCard key={resource.id} resource={resource} />
               ))}
@@ -545,7 +839,8 @@ export default function LaborDeliveryPage() {
               <div>
                 <h2 className="text-base font-bold text-gray-900">Complete C-Section Guide</h2>
                 <p className="text-xs text-gray-500">
-                  {CSECTION_DELIVERY_CHAPTERS.length} reassuring chapters from pre-op to healing
+                  {CSECTION_DELIVERY_CHAPTERS.length} reassuring chapters with videos from pre-op to
+                  healing
                 </p>
               </div>
               <button
@@ -572,9 +867,7 @@ export default function LaborDeliveryPage() {
             </div>
 
             <section className="space-y-2.5 pt-2">
-              <h2 className="px-1 text-sm font-bold text-gray-900">
-                Trusted Guides &amp; Clinician Videos
-              </h2>
+              <h2 className="px-1 text-sm font-bold text-gray-900">Verified Reference</h2>
               {csectionResources.map((resource) => (
                 <ResourceLinkCard key={resource.id} resource={resource} />
               ))}
@@ -641,6 +934,13 @@ export default function LaborDeliveryPage() {
                   </div>
                 ))}
               </div>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('compare-overview')}
+                heading="Clinician Comparison Videos"
+                accent="emerald"
+                className="mt-4"
+              />
             </section>
 
             {/* Myths vs Facts */}
@@ -699,6 +999,13 @@ export default function LaborDeliveryPage() {
                   </div>
                 ))}
               </div>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('compare-vbac')}
+                heading="Deep Dive: VBAC After C-Section"
+                accent="emerald"
+                className="mt-4"
+              />
             </section>
 
             {/* Ask Companion CTA */}
@@ -724,13 +1031,6 @@ export default function LaborDeliveryPage() {
               </div>
               <ChevronRight size={18} className="shrink-0" />
             </button>
-
-            <section className="space-y-2.5">
-              <h2 className="px-1 text-sm font-bold text-gray-900">Clinician Comparison Videos</h2>
-              {compareResources.map((resource) => (
-                <ResourceLinkCard key={resource.id} resource={resource} />
-              ))}
-            </section>
           </>
         )}
 
@@ -747,6 +1047,13 @@ export default function LaborDeliveryPage() {
                 Your steady voice, calm breathing, hands, and protection of her rest matter more
                 than anything.
               </p>
+
+              <CuratedVideoList
+                videos={getVideosForTopic('partner-intro')}
+                heading="Quick Hands-On Overview"
+                accent="amber"
+                className="mt-3.5"
+              />
             </section>
 
             <div className="space-y-3.5">
@@ -801,6 +1108,13 @@ export default function LaborDeliveryPage() {
                       </span>
                     ))}
                   </div>
+
+                  <CuratedVideoList
+                    videos={getVideosForTopic(card.id)}
+                    heading="Watch & Practice"
+                    accent="amber"
+                    className="mt-3.5"
+                  />
                 </article>
               ))}
             </div>

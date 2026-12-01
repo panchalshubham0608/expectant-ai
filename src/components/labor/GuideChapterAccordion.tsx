@@ -1,5 +1,7 @@
-import { ChevronDown, Lightbulb, MessageCircle } from 'lucide-react';
+import { ChevronDown, Lightbulb, MessageCircle, Play } from 'lucide-react';
+import { getVideosForTopic } from '../../data/laborCuratedVideos';
 import type { GuideChapter } from '../../models/laborDelivery';
+import { CuratedVideoList } from './CuratedVideoCard';
 
 interface GuideChapterAccordionProps {
   chapter: GuideChapter;
@@ -37,6 +39,7 @@ export default function GuideChapterAccordion({
   accent = 'emerald',
 }: GuideChapterAccordionProps) {
   const { badge: badgeClass, dot: dotClass, askBtn: askBtnClass } = ACCENT_STYLES[accent];
+  const chapterVideos = getVideosForTopic(chapter.id);
 
   return (
     <article className="overflow-hidden rounded-3xl bg-white shadow-xs ring-1 ring-gray-200/80 transition">
@@ -52,6 +55,16 @@ export default function GuideChapterAccordion({
             <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badgeClass}`}>
               {index + 1}. {chapter.tag}
             </span>
+            {chapterVideos.length > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                <Play size={8} fill="currentColor" />
+                <span>
+                  {chapterVideos.length === 1
+                    ? chapterVideos[0].durationLabel
+                    : `${chapterVideos.length} videos`}
+                </span>
+              </span>
+            )}
             {chapter.timing && (
               <span className="text-[11px] font-medium text-gray-400">{chapter.timing}</span>
             )}
@@ -93,6 +106,16 @@ export default function GuideChapterAccordion({
               </ul>
             </div>
           ))}
+
+          {chapterVideos.length > 0 && (
+            <CuratedVideoList
+              videos={chapterVideos}
+              heading={chapterVideos.length === 1 ? 'Watch & Understand' : 'Watch & Understand (Videos)'}
+              variant="compact"
+              accent={accent}
+              className="pt-1"
+            />
+          )}
 
           {chapter.goodToKnow && (
             <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50/80 p-3.5 text-xs leading-relaxed text-amber-950 ring-1 ring-amber-200/60">
