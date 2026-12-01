@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowDown,
   Bot,
@@ -389,6 +389,8 @@ const copyTextToClipboard = async (text: string): Promise<boolean> => {
 
 function ChatWindow() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user, isLoading: isAuthLoading } = useAuth();
   const userId = user?.uid;
 
@@ -405,6 +407,16 @@ function ChatWindow() {
       currentSession.listeners.delete(handleUpdate);
     };
   }, [sessionKey]);
+
+  useEffect(() => {
+    const navState = location.state as { prefillPrompt?: unknown } | null;
+    if (typeof navState?.prefillPrompt !== 'string') return;
+    const sanitized = navState.prefillPrompt.trim().slice(0, 500);
+    if (sanitized) {
+      setSessionDraftInput(sessionKey, sanitized);
+    }
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate, sessionKey]);
 
   const { profile } = useProfile(userId, id);
   const { appointments } = useAppointments(userId, id);

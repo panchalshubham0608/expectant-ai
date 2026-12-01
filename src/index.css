@@ -26,9 +26,47 @@ body {
   }
 }
 
+@keyframes labor-ken-burns-zoom-in {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.09) translate3d(-1%, -1%, 0);
+  }
+}
+
+@keyframes labor-ken-burns-zoom-out {
+  0% {
+    transform: scale(1.09) translate3d(1%, -1%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes labor-ken-burns-pan-right {
+  0% {
+    transform: scale(1.08) translate3d(-2.5%, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(2.5%, -0.5%, 0);
+  }
+}
+
+@keyframes labor-ken-burns-pan-left {
+  0% {
+    transform: scale(1.08) translate3d(2.5%, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-2.5%, -0.5%, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mindplay-motion-safe {
+  .mindplay-motion-safe,
+  .labor-motion-safe {
     animation: none !important;
+    transform: none !important;
   }
 }
 

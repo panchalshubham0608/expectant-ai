@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import AppLayout from './components/layout/AppLayout';
@@ -21,6 +22,8 @@ import BabyNames from './pages/BabyNames';
 import DailyDigestPage from './pages/DailyDigestPage';
 import MindPlay from './pages/MindPlay';
 import { useAuth } from './hooks/useAuth';
+
+const LaborDeliveryPage = lazy(() => import('./pages/LaborDeliveryPage'));
 
 function App() {
   const { user } = useAuth();
@@ -51,6 +54,20 @@ function App() {
             <Route path="weekly-updates" element={<WeeklyUpdates />} />
             <Route path="baby-names" element={<BabyNames />} />
             <Route path="mind-play" element={<MindPlay />} />
+            <Route
+              path="labor-delivery"
+              element={
+                <Suspense
+                  fallback={
+                    <div className="rounded-3xl bg-white p-6 text-sm text-gray-500 shadow-sm">
+                      Loading labor &amp; delivery guide…
+                    </div>
+                  }
+                >
+                  <LaborDeliveryPage />
+                </Suspense>
+              }
+            />
           </Route>
         </Route>
       </Routes>

@@ -108,6 +108,14 @@ function BottomNav() {
       navActiveClass: 'bg-amber-50 text-amber-700 font-semibold',
     },
     {
+      name: 'Birth Prep',
+      subtitle: 'Labor & delivery',
+      path: `${basePath}/labor-delivery`,
+      icon: BookOpen,
+      iconBg: 'bg-teal-50 text-teal-600',
+      navActiveClass: 'bg-teal-50 text-teal-700 font-semibold',
+    },
+    {
       name: 'Profile',
       subtitle: 'Details & due date',
       path: `${basePath}/expectant`,
