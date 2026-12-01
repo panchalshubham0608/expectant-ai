@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useProfile } from '../../hooks/useProfile';
+import { getPregnancyAge, isThirdTrimester } from '../../utils/pregnancyUtils';
 import ShareProfileDialog from '../profile/ShareProfileDialog';
 import ApiKeyDialog from '../profile/ApiKeyDialog';
 import BabyNameSettingsDialog from '../profile/BabyNameSettingsDialog';
@@ -48,6 +49,10 @@ function BottomNav() {
   const { user, signOut } = useAuth();
   const { profile } = useProfile(user?.uid, id);
   const basePath = id ? `/profile/${id}` : '/dashboard';
+  const pregnancyAge = profile
+    ? getPregnancyAge(profile.lastMenstrualPeriod, profile.ultrasoundLastMenstrualPeriod)
+    : null;
+  const showDirectDeliveryNav = Boolean(id && isThirdTrimester(pregnancyAge));
 
   const primaryItems = [
     {
@@ -80,6 +85,16 @@ function BottomNav() {
       icon: HeartPulse,
       activeClass: 'bg-purple-50 text-purple-700 font-semibold',
     },
+    ...(showDirectDeliveryNav
+      ? [
+          {
+            name: 'Delivery',
+            path: `${basePath}/labor-delivery`,
+            icon: BookOpen,
+            activeClass: 'bg-sky-50 text-sky-700 font-semibold',
+          },
+        ]
+      : []),
   ];
 
   const morePages = [
@@ -107,14 +122,18 @@ function BottomNav() {
       iconBg: 'bg-amber-50 text-amber-600',
       navActiveClass: 'bg-amber-50 text-amber-700 font-semibold',
     },
-    {
-      name: 'Birth Prep',
-      subtitle: 'Labor & delivery',
-      path: `${basePath}/labor-delivery`,
-      icon: BookOpen,
-      iconBg: 'bg-teal-50 text-teal-600',
-      navActiveClass: 'bg-teal-50 text-teal-700 font-semibold',
-    },
+    ...(!showDirectDeliveryNav
+      ? [
+          {
+            name: 'Birth Prep',
+            subtitle: 'Labor & delivery',
+            path: `${basePath}/labor-delivery`,
+            icon: BookOpen,
+            iconBg: 'bg-teal-50 text-teal-600',
+            navActiveClass: 'bg-teal-50 text-teal-700 font-semibold',
+          },
+        ]
+      : []),
     {
       name: 'Profile',
       subtitle: 'Details & due date',
@@ -126,6 +145,10 @@ function BottomNav() {
   ];
 
   const activeMorePage = morePages.find((page) => location.pathname === page.path);
+  const navIconSize = showDirectDeliveryNav ? 18 : 20;
+  const navItemSizeClass = showDirectDeliveryNav
+    ? 'min-w-0 flex-1 px-0.5 py-1.5 text-[10px]'
+    : 'min-w-[54px] px-2 py-1.5 text-[11px]';
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -153,7 +176,11 @@ function BottomNav() {
       border-t border-gray-100 bg-white/95 backdrop-blur-md
       "
     >
-      <div className="relative mx-auto flex max-w-md items-center justify-around px-1.5 py-2">
+      <div
+        className={`relative mx-auto flex max-w-md items-center justify-around py-2 ${
+          showDirectDeliveryNav ? 'gap-0.5 px-1' : 'px-1.5'
+        }`}
+      >
         {primaryItems.map((item) => {
           const Icon = item.icon;
 
@@ -164,13 +191,13 @@ function BottomNav() {
               end={item.path === basePath}
               className={({ isActive }) =>
                 `
-                flex min-w-[54px] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] transition
+                flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass}
                 ${isActive ? item.activeClass : 'font-medium text-gray-400 hover:text-gray-600'}
                 `
               }
             >
-              <Icon size={20} />
-              <span>{item.name}</span>
+              <Icon size={navIconSize} />
+              <span className="max-w-full truncate">{item.name}</span>
             </NavLink>
           );
         })}
@@ -179,7 +206,7 @@ function BottomNav() {
           <button
             type="button"
             onClick={() => setIsMenuOpen((open) => !open)}
-            className={`flex min-w-[54px] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 text-[11px] transition ${
+            className={`flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass} ${
               activeMorePage
                 ? activeMorePage.navActiveClass
                 : isMenuOpen
@@ -189,8 +216,8 @@ function BottomNav() {
             aria-label="Open more pages and settings"
             aria-expanded={isMenuOpen}
           >
-            <Menu size={20} />
-            <span>More</span>
+            <Menu size={navIconSize} />
+            <span className="max-w-full truncate">More</span>
           </button>
         )}
       </div>

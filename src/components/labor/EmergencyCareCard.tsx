@@ -1,4 +1,15 @@
-import { Building2, MapPin, Phone, ShieldCheck, Stethoscope, UserRound } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Building2,
+  ChevronRight,
+  FileText,
+  HeartPulse,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Stethoscope,
+  UserRound,
+} from 'lucide-react';
 import {
   getProfileEmergencyContacts,
   getSafeHospitalMapsLink,
@@ -8,11 +19,18 @@ import {
 
 interface EmergencyCareCardProps {
   profile: ExpectantProfile;
+  eyebrow?: string;
+  subtitle?: string;
 }
 
-export default function EmergencyCareCard({ profile }: EmergencyCareCardProps) {
+export default function EmergencyCareCard({
+  profile,
+  eyebrow = 'Saved Care Contacts',
+  subtitle,
+}: EmergencyCareCardProps) {
   const hospitalName = profile.primaryHospital?.trim() || '';
   const careProvider = profile.careProvider?.trim() || '';
+  const safeProfileId = profile.id?.trim() ? encodeURIComponent(profile.id.trim()) : '';
   const hospitalMapsLink = getSafeHospitalMapsLink(profile.primaryHospitalLocation);
   const emergencyContacts = getProfileEmergencyContacts(profile);
 
@@ -28,13 +46,15 @@ export default function EmergencyCareCard({ profile }: EmergencyCareCardProps) {
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-teal-600/10 text-teal-700 ring-1 ring-teal-600/15">
           <ShieldCheck size={18} />
         </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
-            Saved Care Contacts
-          </p>
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-teal-700">{eyebrow}</p>
           <h3 className="text-base font-bold text-slate-900">Your Care Team &amp; Hospital</h3>
         </div>
       </div>
+
+      {subtitle && (
+        <p className="relative z-10 mt-2.5 text-xs leading-relaxed text-slate-600">{subtitle}</p>
+      )}
 
       {!hasAnyCareInfo ? (
         <div className="relative z-10 mt-3.5 rounded-2xl bg-white/85 p-4 text-xs leading-relaxed text-slate-600 ring-1 ring-teal-100">
@@ -134,6 +154,48 @@ export default function EmergencyCareCard({ profile }: EmergencyCareCardProps) {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {safeProfileId && (
+        <div className="relative z-10 mt-3.5 grid grid-cols-2 gap-2 border-t border-teal-200/50 pt-3.5">
+          <Link
+            to={`/profile/${safeProfileId}/reports`}
+            className="group flex items-center justify-between gap-2 rounded-2xl bg-white/95 px-3 py-2.5 shadow-2xs ring-1 ring-indigo-200/70 transition hover:bg-indigo-50/50"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <FileText size={14} />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900">Reports</p>
+                <p className="truncate text-[10px] text-slate-500">Scans &amp; labs</p>
+              </div>
+            </div>
+            <ChevronRight
+              size={14}
+              className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-indigo-600"
+            />
+          </Link>
+
+          <Link
+            to={`/profile/${safeProfileId}/health`}
+            className="group flex items-center justify-between gap-2 rounded-2xl bg-white/95 px-3 py-2.5 shadow-2xs ring-1 ring-purple-200/70 transition hover:bg-purple-50/50"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
+                <HeartPulse size={14} />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900">Health</p>
+                <p className="truncate text-[10px] text-slate-500">Vitals &amp; meds</p>
+              </div>
+            </div>
+            <ChevronRight
+              size={14}
+              className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-purple-600"
+            />
+          </Link>
         </div>
       )}
     </section>

@@ -4,8 +4,9 @@ import { useAuth } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import CustomMessageCard from '../components/home/CustomMessageCard';
 import DailyMomentCard from '../components/home/DailyMomentCard';
+import EmergencyCareCard from '../components/labor/EmergencyCareCard';
 import { Calendar, Baby, Clock, Sparkles, ChevronRight } from 'lucide-react';
-import { getPregnancyAge } from '../utils/pregnancyUtils';
+import { getPregnancyAge, isCloseToDelivery, isThirdTrimester } from '../utils/pregnancyUtils';
 
 const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(
@@ -155,9 +156,17 @@ function ProfileDetail() {
             dismissed={profile.customMessageDismissed}
           />
 
+          {isCloseToDelivery(age) && (
+            <EmergencyCareCard
+              profile={profile}
+              eyebrow="Close to Delivery · Quick Access"
+              subtitle="You’re getting close to meeting your little one—here are your handy hospital, care team, and emergency details whenever you need them."
+            />
+          )}
+
           <DailyMomentCard userId={user.uid} profileId={id} />
 
-          {currentWeek >= 28 && (
+          {isThirdTrimester(age) && (
             <Link
               to={`/profile/${id}/labor-delivery`}
               className="group relative flex items-center justify-between overflow-hidden rounded-[2rem] bg-gradient-to-br from-sky-600 via-teal-700 to-emerald-700 p-6 shadow-sm transition-all hover:shadow-md"
