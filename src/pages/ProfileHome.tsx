@@ -4,8 +4,9 @@ import { useAuth } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import CustomMessageCard from '../components/home/CustomMessageCard';
 import DailyMomentCard from '../components/home/DailyMomentCard';
+import EmergencyCareCard from '../components/labor/EmergencyCareCard';
 import { Calendar, Baby, Clock, Sparkles, ChevronRight } from 'lucide-react';
-import { getPregnancyAge } from '../utils/pregnancyUtils';
+import { getPregnancyAge, isCloseToDelivery, isThirdTrimester } from '../utils/pregnancyUtils';
 
 const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(
@@ -155,7 +156,38 @@ function ProfileDetail() {
             dismissed={profile.customMessageDismissed}
           />
 
+          {isCloseToDelivery(age) && (
+            <EmergencyCareCard
+              profile={profile}
+              eyebrow="Close to Delivery · Quick Access"
+              subtitle="You’re getting close to meeting your little one—here are your handy hospital, care team, and emergency details whenever you need them."
+            />
+          )}
+
           <DailyMomentCard userId={user.uid} profileId={id} />
+
+          {isThirdTrimester(age) && (
+            <Link
+              to={`/profile/${id}/labor-delivery`}
+              className="group relative flex items-center justify-between overflow-hidden rounded-[2rem] bg-gradient-to-br from-sky-600 via-teal-700 to-emerald-700 p-6 shadow-sm transition-all hover:shadow-md"
+            >
+              <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white opacity-10 blur-2xl transition-transform duration-500 group-hover:scale-125"></div>
+              <div className="relative z-10 flex items-center gap-4">
+                <div>
+                  <span className="mb-1 inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    3rd Trimester Guide
+                  </span>
+                  <h3 className="text-lg font-bold text-white">Labor &amp; delivery prep</h3>
+                  <p className="text-sm font-medium text-sky-50/90">
+                    Watch normal vs. C-section walkthroughs, early signs, and partner tips.
+                  </p>
+                </div>
+              </div>
+              <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-md transition-colors group-hover:bg-white group-hover:text-teal-700">
+                <ChevronRight size={20} />
+              </div>
+            </Link>
+          )}
 
           <Link
             to={`/profile/${id}/weekly-updates`}
