@@ -24,6 +24,7 @@ import MindPlay from './pages/MindPlay';
 import { useAuth } from './hooks/useAuth';
 
 const LaborDeliveryPage = lazy(() => import('./pages/LaborDeliveryPage'));
+const ParentingMomentsPage = lazy(() => import('./pages/ParentingMomentsPage'));
 
 function App() {
   const { user } = useAuth();
@@ -65,6 +66,20 @@ function App() {
                   }
                 >
                   <LaborDeliveryPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="parenting"
+              element={
+                <Suspense
+                  fallback={
+                    <div className="rounded-3xl bg-white p-6 text-sm text-gray-500 shadow-sm">
+                      Loading parenting moments…
+                    </div>
+                  }
+                >
+                  <ParentingMomentsPage />
                 </Suspense>
               }
             />

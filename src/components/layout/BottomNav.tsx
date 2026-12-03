@@ -135,6 +135,14 @@ function BottomNav() {
         ]
       : []),
     {
+      name: 'Parenting',
+      subtitle: 'Real-life moments',
+      path: `${basePath}/parenting`,
+      icon: HeartHandshake,
+      iconBg: 'bg-rose-50 text-rose-600',
+      navActiveClass: 'bg-rose-50 text-rose-700 font-semibold',
+    },
+    {
       name: 'Profile',
       subtitle: 'Details & due date',
       path: `${basePath}/expectant`,

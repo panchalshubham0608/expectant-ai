@@ -4,13 +4,23 @@ import {
   getSafeYouTubeEmbedUrl,
   getSafeYouTubeThumbnailUrl,
   getSafeYouTubeWatchUrl,
-  type CuratedVideo,
 } from '../../models/laborDelivery';
 
 export type VideoCardAccent = 'emerald' | 'sky' | 'amber' | 'indigo' | 'rose';
 
+export interface EmbeddableVideo {
+  id: string;
+  youtubeId: string;
+  title: string;
+  source: string;
+  durationLabel: string;
+  format: string;
+  takeaway: string;
+  contentNote?: string;
+}
+
 interface CuratedVideoCardProps {
-  video: CuratedVideo;
+  video: EmbeddableVideo;
   variant?: 'compact' | 'featured';
   accent?: VideoCardAccent;
 }
@@ -283,7 +293,7 @@ export default function CuratedVideoCard({
 }
 
 interface CuratedVideoListProps {
-  videos: readonly CuratedVideo[];
+  videos: readonly EmbeddableVideo[];
   heading?: string;
   variant?: 'compact' | 'featured';
   accent?: VideoCardAccent;
