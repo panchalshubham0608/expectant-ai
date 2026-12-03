@@ -6,7 +6,12 @@ import CustomMessageCard from '../components/home/CustomMessageCard';
 import DailyMomentCard from '../components/home/DailyMomentCard';
 import EmergencyCareCard from '../components/labor/EmergencyCareCard';
 import { Calendar, Baby, Clock, Sparkles, ChevronRight, Luggage } from 'lucide-react';
-import { getPregnancyAge, isCloseToDelivery, isThirdTrimester } from '../utils/pregnancyUtils';
+import {
+  getPregnancyAge,
+  isCloseToDelivery,
+  isThirdTrimester,
+  isTimeToPackBag,
+} from '../utils/pregnancyUtils';
 
 const formatDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).format(
@@ -189,10 +194,11 @@ function ProfileDetail() {
             </Link>
           )}
 
-          <Link
-            to={`/profile/${encodeURIComponent(id.trim())}/checklist`}
-            className="group relative block overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-50/95 via-white to-amber-50/95 p-6 shadow-sm ring-1 ring-teal-200/70 transition-all hover:shadow-md hover:ring-teal-300"
-          >
+          {isTimeToPackBag(age) && (
+            <Link
+              to={`/profile/${encodeURIComponent(id.trim())}/checklist`}
+              className="group relative block overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-50/95 via-white to-amber-50/95 p-6 shadow-sm ring-1 ring-teal-200/70 transition-all hover:shadow-md hover:ring-teal-300"
+            >
             {/* Soft sunlit glow blobs */}
             <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-amber-200/40 blur-3xl transition-transform duration-500 group-hover:scale-125" />
             <div className="pointer-events-none absolute -bottom-10 left-6 h-28 w-28 rounded-full bg-teal-200/30 blur-2xl" />
@@ -307,7 +313,8 @@ function ProfileDetail() {
                 />
               </div>
             </div>
-          </Link>
+            </Link>
+          )}
 
           <Link
             to={`/profile/${id}/weekly-updates`}
