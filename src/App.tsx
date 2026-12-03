@@ -25,6 +25,7 @@ import { useAuth } from './hooks/useAuth';
 
 const LaborDeliveryPage = lazy(() => import('./pages/LaborDeliveryPage'));
 const ParentingMomentsPage = lazy(() => import('./pages/ParentingMomentsPage'));
+const PrepChecklistPage = lazy(() => import('./pages/PrepChecklistPage'));
 
 function App() {
   const { user } = useAuth();
@@ -80,6 +81,20 @@ function App() {
                   }
                 >
                   <ParentingMomentsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="checklist"
+              element={
+                <Suspense
+                  fallback={
+                    <div className="rounded-3xl bg-white p-6 text-sm text-gray-500 shadow-sm">
+                      Loading checklist…
+                    </div>
+                  }
+                >
+                  <PrepChecklistPage />
                 </Suspense>
               }
             />

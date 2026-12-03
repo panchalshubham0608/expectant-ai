@@ -32,3 +32,4 @@ export const getNotificationsCollection = (userId: string, profileId: string) =>
 export const getDailyLogsCollection = (userId: string, profileId: string) => getProfileSubcollection(userId, profileId, 'dailyLogs');
 export const getJournalChatsCollection = (userId: string, profileId: string) => getProfileSubcollection(userId, profileId, 'journalChats');
 export const getHealthSnapshotsCollection = (userId: string, profileId: string) => getProfileSubcollection(userId, profileId, 'healthSnapshots');
+export const getChecklistsCollection = (userId: string, profileId: string) => getProfileSubcollection(userId, profileId, 'checklists');

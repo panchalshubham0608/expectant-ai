@@ -19,6 +19,7 @@ import {
   Baby,
   BookOpen,
   HeartHandshake,
+  Luggage,
   Heart,
   Puzzle,
   X,
@@ -134,6 +135,14 @@ function BottomNav() {
           },
         ]
       : []),
+    {
+      name: 'Prep List',
+      subtitle: 'Hospital bag & baby',
+      path: `${basePath}/checklist`,
+      icon: Luggage,
+      iconBg: 'bg-teal-50 text-teal-600',
+      navActiveClass: 'bg-teal-50 text-teal-700 font-semibold',
+    },
     {
       name: 'Parenting',
       subtitle: 'Real-life moments',
