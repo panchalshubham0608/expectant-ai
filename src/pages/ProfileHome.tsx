@@ -214,8 +214,9 @@ function ProfileDetail() {
               <div>
                 <h3 className="text-lg font-bold text-white">Today&apos;s daily digest ✨</h3>
                 <p className="text-sm font-medium text-emerald-50/90">
-                  Discover today&apos;s pregnancy moment, spiritual sloka, womb bonding, and baby
-                  names.
+                  {isThirdTrimester(age)
+                    ? 'Discover today’s pregnancy moment, spiritual sloka, womb bonding, parenting tip, and baby names.'
+                    : 'Discover today’s pregnancy moment, spiritual sloka, womb bonding, and baby names.'}
                 </p>
               </div>
             </div>

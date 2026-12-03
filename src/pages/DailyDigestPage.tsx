@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -5,6 +6,9 @@ import { useProfile } from '../hooks/useProfile';
 import DailyMomentCard from '../components/home/DailyMomentCard';
 import SpiritualSlokaCard from '../components/home/SpiritualSlokaCard';
 import BabyTalkCard from '../components/home/BabyTalkCard';
+import { getPregnancyAge, isThirdTrimester } from '../utils/pregnancyUtils';
+
+const DailyParentingCard = lazy(() => import('../components/home/DailyParentingCard'));
 
 export default function DailyDigestPage() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +40,9 @@ export default function DailyDigestPage() {
     );
   }
 
+  const age = getPregnancyAge(profile.lastMenstrualPeriod, profile.ultrasoundLastMenstrualPeriod);
+  const showParentingMoment = isThirdTrimester(age);
+
   return (
     <div className="-mx-4 -mt-6 pb-24">
       {/* Header Section */}
@@ -51,7 +58,9 @@ export default function DailyDigestPage() {
             </div>
             <h1 className="mb-2 text-2xl font-bold tracking-tight text-white">Daily Digest</h1>
             <p className="max-w-xs text-sm leading-relaxed text-emerald-50/90">
-              Your daily pregnancy moment, spiritual wisdom, womb bonding, and baby name ideas.
+              {showParentingMoment
+                ? 'Your daily pregnancy moment, spiritual wisdom, womb bonding, parenting tip, and baby name ideas.'
+                : 'Your daily pregnancy moment, spiritual wisdom, womb bonding, and baby name ideas.'}
             </p>
           </div>
         </div>
@@ -73,6 +82,18 @@ export default function DailyDigestPage() {
           babyTalkEnabled={profile.babyTalkEnabled}
           babyTalkContext={profile.babyTalkContext}
         />
+
+        {showParentingMoment && (
+          <Suspense
+            fallback={
+              <div className="rounded-[2rem] bg-white p-6 text-sm text-gray-500 shadow-sm ring-1 ring-gray-100">
+                Loading today&apos;s parenting moment…
+              </div>
+            }
+          >
+            <DailyParentingCard profileId={id} />
+          </Suspense>
+        )}
 
         <Link
           to={`/profile/${id}/baby-names`}
