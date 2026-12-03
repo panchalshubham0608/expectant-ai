@@ -14,6 +14,7 @@ import {
   HeartHandshake,
   Info,
   Layers,
+  Luggage,
   MessageCircle,
   Phone,
   Play,
@@ -371,6 +372,34 @@ export default function LaborDeliveryPage() {
                 </p>
               </div>
             </section>
+
+            {/* Quick Link to Hospital Bag & Newborn Prep Checklist */}
+            {id && (
+              <Link
+                to={`/profile/${encodeURIComponent(id.trim())}/checklist`}
+                className="group flex items-center justify-between gap-3 rounded-[1.75rem] bg-gradient-to-r from-teal-700 via-emerald-700 to-teal-800 px-4 py-3.5 text-white shadow-xs transition hover:shadow-md"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/20 backdrop-blur-xs">
+                    <Luggage size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+                      Interactive Checklist
+                    </p>
+                    <h2 className="truncate text-sm font-bold text-white">
+                      Hospital Bag &amp; Newborn Prep
+                    </h2>
+                    <p className="truncate text-[11px] text-emerald-50/90">
+                      Normal &amp; C-section packing lists, custom items &amp; home setup
+                    </p>
+                  </div>
+                </div>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition group-hover:bg-white group-hover:text-teal-800">
+                  <ChevronRight size={17} />
+                </span>
+              </Link>
+            )}
 
             {/* First Things First: Two Parts of Delivery (Baby, Then Placenta) */}
             <section className="rounded-[2rem] bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 p-5 shadow-xs ring-1 ring-gray-200/80">

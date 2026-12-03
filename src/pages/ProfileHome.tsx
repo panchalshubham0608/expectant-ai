@@ -5,7 +5,7 @@ import { useProfile } from '../hooks/useProfile';
 import CustomMessageCard from '../components/home/CustomMessageCard';
 import DailyMomentCard from '../components/home/DailyMomentCard';
 import EmergencyCareCard from '../components/labor/EmergencyCareCard';
-import { Calendar, Baby, Clock, Sparkles, ChevronRight } from 'lucide-react';
+import { Calendar, Baby, Clock, Sparkles, ChevronRight, Luggage } from 'lucide-react';
 import { getPregnancyAge, isCloseToDelivery, isThirdTrimester } from '../utils/pregnancyUtils';
 
 const formatDate = (date: string) =>
@@ -188,6 +188,126 @@ function ProfileDetail() {
               </div>
             </Link>
           )}
+
+          <Link
+            to={`/profile/${encodeURIComponent(id.trim())}/checklist`}
+            className="group relative block overflow-hidden rounded-[2rem] bg-gradient-to-br from-teal-50/95 via-white to-amber-50/95 p-6 shadow-sm ring-1 ring-teal-200/70 transition-all hover:shadow-md hover:ring-teal-300"
+          >
+            {/* Soft sunlit glow blobs */}
+            <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-amber-200/40 blur-3xl transition-transform duration-500 group-hover:scale-125" />
+            <div className="pointer-events-none absolute -bottom-10 left-6 h-28 w-28 rounded-full bg-teal-200/30 blur-2xl" />
+
+            {/* Decorative pastel suitcase & heart-tag corner illustration */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 130 110"
+              className="pointer-events-none absolute -bottom-2 -right-2 h-28 w-32 opacity-85 transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:rotate-[-2deg] sm:right-2 sm:h-32 sm:w-36"
+            >
+              {/* Soft sparkles */}
+              <path
+                d="M28 22 L30 27 L35 29 L30 31 L28 36 L26 31 L21 29 L26 27 Z"
+                fill="#F59E0B"
+                fillOpacity="0.45"
+              />
+              <path
+                d="M108 18 L109.5 22 L113.5 23.5 L109.5 25 L108 29 L106.5 25 L102.5 23.5 L106.5 22 Z"
+                fill="#0D9488"
+                fillOpacity="0.4"
+              />
+              <circle cx="94" cy="14" r="2.2" fill="#F59E0B" fillOpacity="0.4" />
+
+              {/* Suitcase group slightly tilted */}
+              <g transform="rotate(-7 70 68)">
+                {/* Handle */}
+                <path
+                  d="M52 38 V31 C52 27.5 55 25 58.5 25 H79.5 C83 25 86 27.5 86 31 V38"
+                  fill="none"
+                  stroke="#0F766E"
+                  strokeOpacity="0.4"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+                {/* Body */}
+                <rect
+                  x="28"
+                  y="38"
+                  width="82"
+                  height="56"
+                  rx="13"
+                  fill="#CCFBF1"
+                  stroke="#14B8A6"
+                  strokeOpacity="0.4"
+                  strokeWidth="2"
+                />
+                {/* Vintage warm straps */}
+                <rect x="44" y="38" width="9" height="56" fill="#FDE68A" fillOpacity="0.85" />
+                <rect x="85" y="38" width="9" height="56" fill="#FDE68A" fillOpacity="0.85" />
+                {/* Cute buckle dots */}
+                <rect x="45.5" y="59" width="6" height="6" rx="1.5" fill="#D97706" fillOpacity="0.45" />
+                <rect x="86.5" y="59" width="6" height="6" rx="1.5" fill="#D97706" fillOpacity="0.45" />
+                {/* Little heart sticker badge */}
+                <circle cx="69" cy="66" r="11" fill="#FFFFFF" fillOpacity="0.9" />
+                <path
+                  d="M69 72 C69 72 62 67.5 62 63.4 C62 61.3 63.6 59.8 65.5 59.8 C66.9 59.8 68.2 60.6 69 61.8 C69.8 60.6 71.1 59.8 72.5 59.8 C74.4 59.8 76 61.3 76 63.4 C76 67.5 69 72 69 72 Z"
+                  fill="#0D9488"
+                  fillOpacity="0.6"
+                />
+                {/* Hanging luggage tag */}
+                <line x1="86" y1="36" x2="104" y2="48" stroke="#D97706" strokeOpacity="0.45" strokeWidth="1.5" />
+                <rect
+                  x="99"
+                  y="45"
+                  width="13"
+                  height="18"
+                  rx="3"
+                  transform="rotate(14 105 54)"
+                  fill="#FEF3C7"
+                  stroke="#F59E0B"
+                  strokeOpacity="0.45"
+                  strokeWidth="1.4"
+                />
+              </g>
+            </svg>
+
+            <div className="relative z-10 pr-16 sm:pr-28">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-100/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                  <Luggage size={11} />
+                  <span>{currentWeek >= 37 ? 'Almost Go-Time' : 'Time to Pack'}</span>
+                </span>
+                <span className="text-[11px] font-semibold text-amber-700">✨ Nesting mode</span>
+              </div>
+
+              <h3 className="mt-2 text-lg font-extrabold tracking-tight text-slate-900">
+                Packing for the big hello
+              </h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-slate-600">
+                {currentWeek >= 37
+                  ? 'Your little one could arrive any day now! Do a calm final check before the big trip.'
+                  : 'Tiny onesies, cozy socks, and baby’s very first ride home—all tucked into one joyful checklist.'}
+              </p>
+
+              {/* Playful mini preview chips */}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {['For Mom', 'Partner', 'Baby’s 1st outfit', 'Home nest'].map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10.5px] font-semibold text-teal-900 shadow-2xs ring-1 ring-teal-200/70"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-3.5 inline-flex items-center gap-1 text-xs font-bold text-teal-700 transition group-hover:text-teal-900">
+                <span>Open hospital bag &amp; prep list</span>
+                <ChevronRight
+                  size={15}
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </div>
+            </div>
+          </Link>
 
           <Link
             to={`/profile/${id}/weekly-updates`}
