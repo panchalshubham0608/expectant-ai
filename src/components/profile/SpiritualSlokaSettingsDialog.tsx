@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BookOpen, Sparkles, X } from 'lucide-react';
 import { getGeminiApiKey, saveSpiritualSlokaPreferences } from '../../services/profiles/profileService';
 import { generateAndSaveDailyDigestForToday } from '../../services/dailyDigests/dailyDigestsGeneratorService';
@@ -84,15 +85,15 @@ function SpiritualSlokaSettingsModalContent({
 
   const isCurrentlyEnabled = Boolean(initialContext?.trim());
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="spiritual-sloka-settings-title"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
@@ -183,6 +184,8 @@ function SpiritualSlokaSettingsModalContent({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
 
 export default function SpiritualSlokaSettingsDialog(props: SpiritualSlokaSettingsDialogProps) {

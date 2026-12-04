@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { getGeminiApiKey, saveGeminiApiKey } from '../../services/profiles/profileService';
 
@@ -48,9 +49,9 @@ export default function ApiKeyDialog({ isOpen, onClose, userId, profileId }: Api
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+  const modalContent = (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
         <h2 className="text-xl font-bold text-gray-900">Gemini API Key</h2>
         <p className="mt-2 text-sm text-gray-500">
           Enter your Gemini API key to enable AI features. This will be stored securely in Firestore.
@@ -104,4 +105,6 @@ export default function ApiKeyDialog({ isOpen, onClose, userId, profileId }: Api
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
