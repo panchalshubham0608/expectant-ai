@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
-import { getPregnancyAge } from '../utils/pregnancyUtils';
+import { getPregnancyAge, isThirdTrimester } from '../utils/pregnancyUtils';
 import {
   BRAXTON_VS_TRUE_LABOR,
   CSECTION_DELIVERY_CHAPTERS,
@@ -196,8 +196,8 @@ export default function LaborDeliveryPage() {
     if (age.weeks >= 41) return 'Late Term';
     if (age.weeks >= 39) return 'Full Term';
     if (age.weeks >= 37) return 'Early Term';
-    if (age.weeks >= 28) return '3rd Trimester';
-    if (age.weeks >= 14) return '2nd Trimester';
+    if (isThirdTrimester(age)) return '3rd Trimester';
+    if (currentWeek >= 14) return '2nd Trimester';
     return '1st Trimester';
   })();
 
@@ -206,7 +206,7 @@ export default function LaborDeliveryPage() {
     if (!hasActiveJourney || !age) return `Congratulations on your journey${nameSuffix}!`;
     if (age.weeks >= 40) return `You made it to due time${nameSuffix}!`;
     if (age.weeks >= 37) return `Almost time to meet baby${nameSuffix}!`;
-    if (age.weeks >= 28) return `You’ve come so far${nameSuffix}!`;
+    if (isThirdTrimester(age)) return `You’ve come so far${nameSuffix}!`;
     return `Congratulations${nameSuffix}!`;
   })();
 
@@ -319,8 +319,9 @@ export default function LaborDeliveryPage() {
                           Where you are
                         </p>
                         <p className="mt-0.5 text-sm font-extrabold text-emerald-800">
-                          Week {age.weeks}
-                          {age.days > 0 ? `, Day ${age.days}` : ''}
+                          {currentWeek > 0
+                            ? `Week ${currentWeek} · ${age.weeks}wk${age.days}d`
+                            : `${age.weeks}wk${age.days}d`}
                         </p>
                         {progressPercent !== null && (
                           <p className="text-[11px] text-gray-500">{progressPercent}% of 40 weeks</p>

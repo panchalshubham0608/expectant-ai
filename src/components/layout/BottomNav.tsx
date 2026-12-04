@@ -187,57 +187,59 @@ function BottomNav() {
   }, [isMenuOpen]);
 
   return (
-    <nav
-      className="
-      fixed bottom-0 left-0 right-0 z-50
-      border-t border-gray-100 bg-white/95 backdrop-blur-md
-      "
-    >
-      <div
-        className={`relative mx-auto flex max-w-md items-center justify-around py-2 ${
-          showDirectDeliveryNav ? 'gap-0.5 px-1' : 'px-1.5'
-        }`}
+    <>
+      <nav
+        className="
+        fixed bottom-0 left-0 right-0 z-50
+        border-t border-gray-100 bg-white/95 backdrop-blur-md
+        "
       >
-        {primaryItems.map((item) => {
-          const Icon = item.icon;
+        <div
+          className={`relative mx-auto flex max-w-md items-center justify-around py-2 ${
+            showDirectDeliveryNav ? 'gap-0.5 px-1' : 'px-1.5'
+          }`}
+        >
+          {primaryItems.map((item) => {
+            const Icon = item.icon;
 
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === basePath}
-              className={({ isActive }) =>
-                `
-                flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass}
-                ${isActive ? item.activeClass : 'font-medium text-gray-400 hover:text-gray-600'}
-                `
-              }
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === basePath}
+                className={({ isActive }) =>
+                  `
+                  flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass}
+                  ${isActive ? item.activeClass : 'font-medium text-gray-400 hover:text-gray-600'}
+                  `
+                }
+              >
+                <Icon size={navIconSize} />
+                <span className="max-w-full truncate">{item.name}</span>
+              </NavLink>
+            );
+          })}
+
+          {id && (
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((open) => !open)}
+              className={`flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass} ${
+                activeMorePage
+                  ? activeMorePage.navActiveClass
+                  : isMenuOpen
+                    ? 'bg-slate-100 font-semibold text-slate-800'
+                    : 'font-medium text-gray-400 hover:text-gray-600'
+              }`}
+              aria-label="Open more pages and settings"
+              aria-expanded={isMenuOpen}
             >
-              <Icon size={navIconSize} />
-              <span className="max-w-full truncate">{item.name}</span>
-            </NavLink>
-          );
-        })}
-
-        {id && (
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((open) => !open)}
-            className={`flex flex-col items-center gap-0.5 rounded-2xl transition ${navItemSizeClass} ${
-              activeMorePage
-                ? activeMorePage.navActiveClass
-                : isMenuOpen
-                  ? 'bg-slate-100 font-semibold text-slate-800'
-                  : 'font-medium text-gray-400 hover:text-gray-600'
-            }`}
-            aria-label="Open more pages and settings"
-            aria-expanded={isMenuOpen}
-          >
-            <Menu size={navIconSize} />
-            <span className="max-w-full truncate">More</span>
-          </button>
-        )}
-      </div>
+              <Menu size={navIconSize} />
+              <span className="max-w-full truncate">More</span>
+            </button>
+          )}
+        </div>
+      </nav>
 
       {/* Organized More Bottom Sheet */}
       {id &&
@@ -495,7 +497,7 @@ function BottomNav() {
           initialDismissed={profile?.customMessageDismissed}
         />
       )}
-    </nav>
+    </>
   );
 }
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { shareProfile, unshareProfile } from '../../services/profiles/profileService';
 import type { ExpectantProfile } from '../../models/profile';
@@ -50,9 +51,9 @@ export default function ShareProfileDialog({ isOpen, onClose, profileId, profile
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl">
+  const modalContent = (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]">
+      <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
         <h3 className="text-lg font-semibold text-gray-900">Share profile</h3>
         <p className="mt-1 text-sm text-gray-500">
           Enter the email address to share this profile with.
@@ -114,4 +115,6 @@ export default function ShareProfileDialog({ isOpen, onClose, profileId, profile
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
