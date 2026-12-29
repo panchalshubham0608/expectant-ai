@@ -23,7 +23,10 @@ import {
 interface PuzzleMixModalProps {
   isOpen: boolean;
   preferences: MindPuzzlePreferences;
+  aiPuzzlesEnabled: boolean;
+  isSavingAiToggle?: boolean;
   isRefreshing: boolean;
+  onToggleAiPuzzles: (enabled: boolean) => void;
   onSave: (
     nextOverrides: Record<MindPuzzleKind, PuzzleKindPreferenceMode>,
     refreshToday: boolean
@@ -70,7 +73,10 @@ const KIND_META: Record<
 export default function PuzzleMixModal({
   isOpen,
   preferences,
+  aiPuzzlesEnabled,
+  isSavingAiToggle = false,
   isRefreshing,
+  onToggleAiPuzzles,
   onSave,
   onReset,
   onClose,
@@ -155,6 +161,35 @@ export default function PuzzleMixModal({
 
         {/* Scrollable Variety Rows */}
         <div className="flex-1 space-y-2.5 overflow-y-auto px-4 py-3.5">
+          {/* AI Generation Master Toggle */}
+          <div className="rounded-2xl bg-indigo-50/70 p-3.5 ring-1 ring-indigo-200/80">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-gray-900">AI-generated daily puzzles</p>
+                <p className="mt-0.5 text-[11px] leading-snug text-gray-600">
+                  Turn off to stop Gemini API billing for daily puzzles (including nightly digests).
+                  Built-in offline games &amp; sample puzzles always stay free.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={aiPuzzlesEnabled}
+                disabled={isSavingAiToggle}
+                onClick={() => onToggleAiPuzzles(!aiPuzzlesEnabled)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out disabled:opacity-50 ${
+                  aiPuzzlesEnabled ? 'bg-indigo-600' : 'bg-gray-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    aiPuzzlesEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
           {ALL_MIND_PUZZLE_KINDS.map((kind) => {
             const meta = KIND_META[kind];
             const Icon = meta.icon;
@@ -293,9 +328,14 @@ export default function PuzzleMixModal({
               </button>
               <button
                 type="button"
-                disabled={isRefreshing}
+                disabled={isRefreshing || !aiPuzzlesEnabled}
+                title={
+                  !aiPuzzlesEnabled
+                    ? 'Enable AI-generated daily puzzles above to refresh via Gemini'
+                    : undefined
+                }
                 onClick={() => onSave(draftOverrides, true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isRefreshing ? (
                   <Loader2 size={12} className="animate-spin" />

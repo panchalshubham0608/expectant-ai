@@ -10,7 +10,13 @@ import type { Medication } from '../../models/medication';
 import type { ExpectantProfile } from '../../models/profile';
 import { HEALTH_INSIGHTS_PROMPT } from '../../prompts/health_insights';
 import { getPregnancyAge } from '../../utils/pregnancyUtils';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import { deduplicateDailyLog } from '../../utils/dailyLogDeduplication';
+import {
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  ThinkingLevel,
+} from './geminiCore';
 
 export interface GenerateHealthInsightInput {
   profile: ExpectantProfile;
@@ -89,7 +95,8 @@ export const generateHealthActivityInsight = async (
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
     .slice(0, 7);
 
-  const activityDays = sortedLogs.map((log) => {
+  const activityDays = sortedLogs.map((rawLog) => {
+    const log = deduplicateDailyLog(rawLog).cleaned;
     const summary = log.activitySummary;
     const activities = log.activities ?? [];
     const manualSteps = activities
@@ -182,14 +189,15 @@ export const generateHealthActivityInsight = async (
 
   const userPrompt = `Analyze the following expectant mother's profile, 7-day physical activity (Google Health + manual logs), vital measurements, and medications, and generate her personalized Pregnancy Health & Activity Card:\n\n${JSON.stringify(
     contextPayload,
-    null,
-    2,
   )}`;
+
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
 
   const response = await ai.models.generateContent({
     model,
     contents: userPrompt,
     config: {
+      ...(thinkingConfig ? { thinkingConfig } : {}),
       systemInstruction: HEALTH_INSIGHTS_PROMPT.trim(),
       responseMimeType: 'application/json',
       responseSchema: {

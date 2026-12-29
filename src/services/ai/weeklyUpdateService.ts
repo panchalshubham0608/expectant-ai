@@ -1,6 +1,11 @@
 import { endOfWeek, formatISO, startOfWeek } from 'date-fns';
 import { WEEKLY_UPDATE_PROMPT } from '../../prompts/weekly_update_prompt';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  ThinkingLevel,
+} from './geminiCore';
 
 export interface WeeklyUpdateRequest {
   pregnancyWeek: number;
@@ -72,11 +77,14 @@ async function generateWeeklyUpdateContent(
 - End Date: ${request.endDate}
 `;
 
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.MINIMAL, model);
+
   try {
     const response = await ai.models.generateContent({
       model: model,
       contents: userPrompt,
       config: {
+        ...(thinkingConfig ? { thinkingConfig } : {}),
         systemInstruction: WEEKLY_UPDATE_PROMPT.trim(),
         responseMimeType: 'application/json',
         responseSchema: {

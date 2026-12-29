@@ -37,6 +37,7 @@ import {
   deleteJournalChatMessages,
   EMPTY_JOURNAL_EXTRACTION,
   generateJournalChatReply,
+  hasJournalExtractionContent,
   type JournalChatRecord,
   type JournalChatTurnResult,
   type JournalMessageExtraction,
@@ -1301,7 +1302,7 @@ function ChatWindow() {
           () => attachmentMetas
         );
 
-        await Promise.all([
+        const persistenceOps: Promise<unknown>[] = [
           saveJournalChatTurn(
             userId,
             id,
@@ -1315,7 +1316,7 @@ function ChatWindow() {
                 ? { attachments: finalizedAttachmentMetas }
                 : {}),
             },
-            result.extracted,
+            result.newlyExtracted,
             result.reply
           ),
           saveJournalChatTurn(
@@ -1328,14 +1329,21 @@ function ChatWindow() {
               timestamp: assistantTimestamp,
               observationIds: [],
             },
-            result.extracted,
+            result.newlyExtracted,
             result.reply
           ),
-          upsertDailyLogFromExtraction(userId, id, result.extracted, {
-            date: userTimestamp,
-            profile: profile ?? null,
-          }),
-        ]);
+        ];
+
+        if (hasJournalExtractionContent(result.newlyExtracted)) {
+          persistenceOps.push(
+            upsertDailyLogFromExtraction(userId, id, result.newlyExtracted, {
+              date: userTimestamp,
+              profile: profile ?? null,
+            })
+          );
+        }
+
+        await Promise.all(persistenceOps);
       }
     } catch (error) {
       if (

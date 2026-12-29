@@ -20,7 +20,12 @@ import {
   getFallbackRiddlePuzzles,
   getFallbackWordScramblePuzzles,
 } from '../../utils/fallbackMindPuzzles';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  ThinkingLevel,
+} from './geminiCore';
 
 export const FIVE_CLUES_PUZZLE_SCHEMA = {
   type: 'OBJECT',
@@ -358,6 +363,7 @@ export const generateSingleMindPuzzle = async <K extends MindPuzzleKind>(
   };
 
   let lastError: Error | null = null;
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
 
   // Retry once if the model occasionally slips on uniqueness or word-format constraints
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -366,6 +372,7 @@ export const generateSingleMindPuzzle = async <K extends MindPuzzleKind>(
         model,
         contents: userPrompt,
         config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
           systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
           responseMimeType: 'application/json',
           responseSchema: schemaByKind[kind],
@@ -451,11 +458,14 @@ export const generateMindPuzzlesSet = async (
     .filter(Boolean)
     .join('\n');
 
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
+
   try {
     const response = await ai.models.generateContent({
       model,
       contents: userPrompt,
       config: {
+        ...(thinkingConfig ? { thinkingConfig } : {}),
         systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
         responseMimeType: 'application/json',
         responseSchema: buildDailyMindPuzzlesSchema(allocation),

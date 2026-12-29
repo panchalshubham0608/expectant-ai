@@ -22,22 +22,23 @@ import {
   updateDailyDigestMindPuzzles,
 } from './dailyDigestsService';
 
-const inFlightMindPuzzleEnsures = new Map<string, Promise<DailyMindPuzzles>>();
+const inFlightMindPuzzleEnsures = new Map<string, Promise<DailyMindPuzzles | null>>();
 
-const getPregnancyWeekForProfile = async (
+const getProfilePuzzleContext = async (
   userId: string,
   profileId: string
-): Promise<number | undefined> => {
+): Promise<{ pregnancyWeek?: number; aiPuzzlesEnabled: boolean }> => {
   try {
     const profileRef = doc(getProfilesCollection(userId), profileId);
     const profileSnap = await getDoc(profileRef);
-    if (!profileSnap.exists()) return undefined;
+    if (!profileSnap.exists()) return { aiPuzzlesEnabled: true };
     const profile = profileSnap.data();
+    const aiPuzzlesEnabled = profile.aiPuzzlesEnabled !== false;
     const age = getPregnancyAge(profile.lastMenstrualPeriod, profile.ultrasoundLastMenstrualPeriod);
-    if (!age || age.isFuture) return undefined;
-    return age.currentWeek;
+    const pregnancyWeek = age && !age.isFuture ? age.currentWeek : undefined;
+    return { pregnancyWeek, aiPuzzlesEnabled };
   } catch {
-    return undefined;
+    return { aiPuzzlesEnabled: true };
   }
 };
 
@@ -82,7 +83,7 @@ export const ensureTodayMindPuzzles = async (
   profileId: string,
   userApiKey?: string,
   allocationOverride?: DailyMixAllocation
-): Promise<DailyMindPuzzles> => {
+): Promise<DailyMindPuzzles | null> => {
   const dateId = getTodayDateId();
   const inFlightKey = `${userId}:${profileId}:${dateId}`;
 
@@ -90,10 +91,17 @@ export const ensureTodayMindPuzzles = async (
     return inFlightMindPuzzleEnsures.get(inFlightKey)!;
   }
 
-  const run = async (): Promise<DailyMindPuzzles> => {
+  const run = async (): Promise<DailyMindPuzzles | null> => {
     const targetAllocation = resolveTargetAllocation(profileId, allocationOverride);
-    const existingDigest = await getDailyDigest(userId, profileId, dateId);
+    const [existingDigest, profileContext] = await Promise.all([
+      getDailyDigest(userId, profileId, dateId),
+      getProfilePuzzleContext(userId, profileId),
+    ]);
     const existingPuzzles = sanitizeDailyMindPuzzles(existingDigest?.mindPuzzles);
+
+    if (!profileContext.aiPuzzlesEnabled) {
+      return existingPuzzles ?? null;
+    }
 
     if (existingPuzzles && hasFullDailyPuzzleSet(existingPuzzles, targetAllocation)) {
       return existingPuzzles;
@@ -110,9 +118,8 @@ export const ensureTodayMindPuzzles = async (
       riddle: Math.max(0, targetAllocation.riddle - (existingPuzzles?.riddle.length ?? 0)),
     };
 
-    const pregnancyWeek = await getPregnancyWeekForProfile(userId, profileId);
     const generated = await generateMindPuzzlesSet(
-      { pregnancyWeek, allocation: neededAllocation },
+      { pregnancyWeek: profileContext.pregnancyWeek, allocation: neededAllocation },
       userApiKey
     );
 
@@ -168,10 +175,16 @@ export const regenerateMindPuzzleAt = async (
   userApiKey?: string
 ): Promise<DailyMindPuzzles> => {
   const dateId = getTodayDateId();
-  const [existingDigest, pregnancyWeek] = await Promise.all([
+  const [existingDigest, profileContext] = await Promise.all([
     getDailyDigest(userId, profileId, dateId),
-    getPregnancyWeekForProfile(userId, profileId),
+    getProfilePuzzleContext(userId, profileId),
   ]);
+
+  if (!profileContext.aiPuzzlesEnabled) {
+    throw new Error(
+      'AI puzzle generation is turned off in your preferences. Enable it in Mindful Play or More → Preferences to generate fresh AI puzzles.'
+    );
+  }
 
   const existingPuzzles: DailyMindPuzzles = sanitizeDailyMindPuzzles(
     existingDigest?.mindPuzzles
@@ -184,7 +197,7 @@ export const regenerateMindPuzzleAt = async (
 
   const freshPuzzle = await generateSingleMindPuzzle(
     kind,
-    { pregnancyWeek, avoidTitles },
+    { pregnancyWeek: profileContext.pregnancyWeek, avoidTitles },
     userApiKey
   );
 
@@ -238,9 +251,16 @@ export const regenerateAllMindPuzzles = async (
 ): Promise<DailyMindPuzzles> => {
   const dateId = getTodayDateId();
   const targetAllocation = resolveTargetAllocation(profileId, allocationOverride);
-  const pregnancyWeek = await getPregnancyWeekForProfile(userId, profileId);
+  const profileContext = await getProfilePuzzleContext(userId, profileId);
+
+  if (!profileContext.aiPuzzlesEnabled) {
+    throw new Error(
+      'AI puzzle generation is turned off in your preferences. Enable it in Mindful Play or More → Preferences to generate fresh AI puzzles.'
+    );
+  }
+
   const freshSet = await generateMindPuzzlesSet(
-    { pregnancyWeek, allocation: targetAllocation },
+    { pregnancyWeek: profileContext.pregnancyWeek, allocation: targetAllocation },
     userApiKey
   );
 

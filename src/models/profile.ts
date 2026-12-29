@@ -65,6 +65,9 @@ export interface ExpectantProfile {
   babyTalkEnabled?: boolean;
   babyTalkContext?: string;
 
+  // Mindful Play (AI-Generated Daily Puzzles)
+  aiPuzzlesEnabled?: boolean;
+
   // Custom Message from Partner
   customMessage?: string;
   customMessageUpdatedAt?: string;

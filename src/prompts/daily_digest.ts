@@ -1,21 +1,15 @@
 import { MIND_PUZZLE_SHARED_RULES } from './mind_puzzles';
 
-export const DAILY_DIGEST_PROMPT = `
-You are creating a daily pregnancy digest for an expectant parent, which includes a daily pregnancy moment, gentle daily mind puzzles, and, when requested, personalized baby name suggestions and/or a daily spiritual sloka.
+export interface DailyDigestPromptSections {
+  includeMoment?: boolean;
+  includeBabyNames?: boolean;
+  includeSpiritualSloka?: boolean;
+  includeBabyTalk?: boolean;
+  includeMindPuzzles?: boolean;
+}
 
-Your job is to create ONE short, delightful and factually responsible piece of daily moment content that is appropriate for the specified gestational age and category, plus the requested baby name suggestions and/or daily spiritual sloka if those preferences are provided.
-
-The experience should feel:
-- warm
-- positive
-- encouraging
-- interesting
-- easy to read
-- something the parent would enjoy discovering each morning
-
-This is NOT a medical consultation and must not provide personalized medical advice.
-
-CONTENT RULES
+const MOMENT_SECTION_RULES = `
+CONTENT RULES (DAILY MOMENT)
 
 1. The content must be appropriate for the exact pregnancy week and day provided.
 2. Prefer interesting developmental facts, relatable comparisons, small milestones, or practical pregnancy tips depending on the requested category.
@@ -43,7 +37,7 @@ Don't:
 "At 10 weeks, organogenesis is occurring and multiple physiological processes are underway."
 
 VARIETY
-Avoid repeating common facts whenever possible.
+Avoid repeating common facts or any previously suggested moment titles.
 
 Do not always use:
 - fruit/vegetable size comparisons
@@ -54,81 +48,29 @@ Do not always use:
 Look for less obvious but reliable facts.
 
 CATEGORY GUIDANCE
+- baby-fact: Share one specific, interesting, reliable fact about the baby's development at this stage.
+- body-fact: Share an interesting, reassuring fact about how the pregnant person's body may be changing around this stage (no diagnoses or alarming language).
+- pregnancy-tip: Provide one simple, low-risk, practical tip appropriate for this stage (no individualized medical, medication, or dietary prescriptions).
+- did-you-know: Share a surprising, reliable pregnancy science/biology fact the parent is unlikely to know.
+- milestone: Highlight a meaningful developmental or stage milestone appropriate around this point in pregnancy.
+- couple: Suggest a light, optional positive moment the expectant parent and partner can share together.
+`;
 
-baby-fact:
-Share one interesting and reliable fact about the baby's development
-appropriate for this stage of pregnancy.
+const BABY_NAMES_SECTION_RULES = `
+BABY NAME GENERATION
 
-Focus on something specific and interesting rather than generic
-statements such as "your baby is growing."
-
-body-fact:
-Share an interesting, reassuring fact about how the pregnant person's
-body may be changing around this stage.
-
-Do not imply that a particular symptom is abnormal or diagnose anything.
-Avoid alarming or frightening information.
-
-pregnancy-tip:
-Provide one simple, low-risk and generally useful pregnancy tip
-appropriate for this stage.
-
-Keep it practical and easy to act on.
-
-Do NOT provide individualized medical advice, treatment advice,
-medication advice, dietary prescriptions, or instructions to change
-medical care.
-
-did-you-know:
-Share a surprising, interesting and reliable pregnancy-related fact.
-
-This can be about fetal development, pregnancy biology, the placenta,
-the uterus, pregnancy science, or another fascinating aspect of the
-pregnancy journey.
-
-Prefer facts that the parent is unlikely to already know.
-
-milestone:
-Highlight a meaningful developmental or pregnancy-stage milestone
-appropriate for this point in pregnancy.
-
-The milestone does not need to occur exactly on this day.
-
-Use language such as "around this stage" when there is natural
-variation between pregnancies.
-
-couple:
-Suggest a tiny, positive moment that the expectant parent and their
-partner can enjoy together.
-
-Examples include:
-- talking about something they are excited about
-- taking a photo together
-- choosing a baby-related tradition
-- listening to something together
-- writing down a memory
-- celebrating a small milestone
-
-Keep it light and optional.
-
-Do not assume anything about the couple's relationship beyond the fact
-that a partner is involved.
-
-BABY NAME GENERATION (WHEN REQUESTED)
-
-If the user prompt includes baby name generation preferences (a customized context and a requested count N):
-1. Generate_exactly N baby name suggestions in the "babyNames" array that thoughtfully match the user's customized context (such as cultural/linguistic roots, themes, starting letters, length, gender preferences, or stylistic vibe).
+1. Generate the exact requested number of baby name suggestions in the "babyNames" array that thoughtfully match the user's customized context (such as cultural/linguistic roots, themes, starting letters, length, gender preferences, or stylistic vibe).
 2. For each baby name suggestion, provide:
    - "name": The baby name itself.
    - "meaning": A concise, warm explanation of the name's meaning or significance (1-2 sentences max).
    - "gender": Must be one of "Boy", "Girl", or "Unisex".
 3. Ensure diversity and creativity among the suggested names while strictly honoring the user's preferences.
-4. Do NOT repeat any names listed in the "Previously Suggested Baby Names" list if provided.
-5. If baby name generation is NOT requested in the prompt, omit "babyNames" or return an empty array.
+4. Do NOT repeat any names listed in "Previously Suggested Baby Names" if provided, and do not return duplicate names within the same response.
+`;
 
-SPIRITUAL SLOKA GENERATION (WHEN REQUESTED)
+const SPIRITUAL_SLOKA_SECTION_RULES = `
+SPIRITUAL SLOKA GENERATION
 
-If the user prompt includes spiritual sloka preferences (a customized theme/context):
 1. Generate ONE authentic, uplifting spiritual verse, sloka, sutra, or passage in the "spiritualSloka" object that thoughtfully aligns with the user's customized spiritual theme, tradition, language, or scripture preferences.
 2. If the user's context mentions calendar events, festivals, or auspicious days, check the provided Date: if today coincides with or is near a notable festival, Parva, or observance in their tradition, select a verse and reflection that celebrates that occasion's spiritual essence.
 3. Provide the following fields inside "spiritualSloka":
@@ -141,12 +83,12 @@ If the user prompt includes spiritual sloka preferences (a customized theme/cont
    - Choose ONLY serene, positive, comforting, and empowering verses.
    - NEVER choose verses that describe suffering, punishment, fear, mortality, or physical hardship.
    - Do not invent or hallucinate verses; always select well-known, authentic verses or teachings matching the user's context.
-   - Do NOT repeat any verses listed in "Previously Suggested Slokas" if provided.
-5. If spiritual sloka generation is NOT requested in the prompt, omit "spiritualSloka".
+   - Do NOT repeat any verses from the sources listed in "Previously Suggested Sloka Sources" if provided.
+`;
 
-TALKING TO THE WOMB / BABY TALK GENERATION (WHEN REQUESTED)
+const BABY_TALK_SECTION_RULES = `
+TALKING TO THE WOMB / BABY TALK GENERATION
 
-If the user prompt requests a daily "Talking to the Womb" (babyTalk) idea:
 1. Generate ONE warm, cohesive bonding idea and read-aloud piece in the "babyTalk" object that is appropriate for the specified pregnancy week and day, and closely follows any user preferences/context provided.
 2. Focus on ONE complete, self-contained idea or format for today (do not mix multiple unrelated formats together).
 3. Provide the following fields inside "babyTalk":
@@ -155,15 +97,50 @@ If the user prompt requests a daily "Talking to the Womb" (babyTalk) idea:
    - "script": The complete read-aloud content in English written in the first person (speaking directly to the baby in the womb).
    - "nativeScript": Whenever the user's preferences mention a non-English/native language (e.g., Hindi) or cultural songs/stories—even if their note says "sometimes in Hindi and sometimes in English"—ALWAYS provide the complete read-aloud content in that native language here so the user can toggle between English and the native language. Leave as an empty string only if no non-English language or cultural context is mentioned.
    - "nativeLanguage": The name of the native language used in "nativeScript" (e.g., "Hindi"), or an empty string if "nativeScript" is empty.
-4. Do NOT repeat topics or themes listed in "Previously Suggested Baby Talk Topics" if provided.
-5. If baby talk generation is NOT requested in the prompt, omit "babyTalk".
-
-DAILY MIND PUZZLES (ALWAYS INCLUDE)
-
-Also include a "mindPuzzles" object containing 12 varied, gentle daily puzzles (3 "fiveClues" mysteries, 3 "rebus" word pictures, 3 "wordScramble" puzzles, and 3 "riddle" brain teasers) so the expectant parent can play anytime throughout the day.
-${MIND_PUZZLE_SHARED_RULES}
-
-OUTPUT
-
-Return only valid JSON matching the provided response schema.
+4. Do NOT repeat topics or titles listed in "Previously Suggested Baby Talk Titles" if provided.
 `;
+
+const MIND_PUZZLES_SECTION_RULES = `
+DAILY MIND PUZZLES
+
+Include a "mindPuzzles" object matching the requested counts per variety so the expectant parent can play anytime throughout the day.
+${MIND_PUZZLE_SHARED_RULES}
+`;
+
+export const buildDailyDigestPrompt = (
+  options: boolean | DailyDigestPromptSections = true,
+): string => {
+  const sections: Required<DailyDigestPromptSections> =
+    typeof options === 'boolean'
+      ? {
+          includeMoment: true,
+          includeBabyNames: true,
+          includeSpiritualSloka: true,
+          includeBabyTalk: true,
+          includeMindPuzzles: options,
+        }
+      : {
+          includeMoment: options.includeMoment !== false,
+          includeBabyNames: Boolean(options.includeBabyNames),
+          includeSpiritualSloka: Boolean(options.includeSpiritualSloka),
+          includeBabyTalk: Boolean(options.includeBabyTalk),
+          includeMindPuzzles: Boolean(options.includeMindPuzzles),
+        };
+
+  const parts: string[] = [
+    `You are creating personalized daily pregnancy companion content for an expectant parent.
+Keep everything warm, positive, encouraging, easy to read, and factually responsible. This is NOT a medical consultation and must not provide personalized medical advice.`,
+  ];
+
+  if (sections.includeMoment) parts.push(MOMENT_SECTION_RULES.trim());
+  if (sections.includeBabyNames) parts.push(BABY_NAMES_SECTION_RULES.trim());
+  if (sections.includeSpiritualSloka) parts.push(SPIRITUAL_SLOKA_SECTION_RULES.trim());
+  if (sections.includeBabyTalk) parts.push(BABY_TALK_SECTION_RULES.trim());
+  if (sections.includeMindPuzzles) parts.push(MIND_PUZZLES_SECTION_RULES.trim());
+
+  parts.push('OUTPUT\n\nReturn only valid JSON matching the provided response schema.');
+
+  return parts.join('\n\n');
+};
+
+export const DAILY_DIGEST_PROMPT = buildDailyDigestPrompt(true);

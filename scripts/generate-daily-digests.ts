@@ -46,6 +46,7 @@ export interface DigestRequirements {
   wantsBabyNames: boolean;
   wantsSpiritualSloka: boolean;
   wantsBabyTalk: boolean;
+  wantsAiPuzzles: boolean;
 }
 
 export interface RunOptions {
@@ -201,7 +202,9 @@ export const getMissingDigestFields = (
 ): DailyDigestOverrideField[] => {
   const missing: DailyDigestOverrideField[] = [];
   if (!isFieldPresent(digest, 'card')) missing.push('card');
-  if (!isFieldPresent(digest, 'mindPuzzles')) missing.push('mindPuzzles');
+  if (requirements.wantsAiPuzzles && !isFieldPresent(digest, 'mindPuzzles')) {
+    missing.push('mindPuzzles');
+  }
   if (requirements.wantsBabyNames && !isFieldPresent(digest, 'babyNames')) {
     missing.push('babyNames');
   }
@@ -304,8 +307,15 @@ const fetchRecentDailyDigests = async (
   return snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }) as DailyDigest);
 };
 
-const fetchGeneratedBabyNames = async (profileRef: DocumentReference): Promise<string[]> => {
-  const snapshot = await profileRef.collection('generatedBabyNames').get();
+const fetchGeneratedBabyNames = async (
+  profileRef: DocumentReference,
+  limitCount: number = 300,
+): Promise<string[]> => {
+  const snapshot = await profileRef
+    .collection('generatedBabyNames')
+    .orderBy('createdAt', 'desc')
+    .limit(limitCount)
+    .get();
   return snapshot.docs
     .map((docSnap) => {
       const data = docSnap.data() as Partial<GeneratedBabyName>;
@@ -397,11 +407,13 @@ const processProfileDigest = async (
   const wantsSpiritualSloka = Boolean(spiritualSlokaContext);
   const wantsBabyTalk = Boolean(profile.babyTalkEnabled);
   const babyTalkContext = sanitizeContext(profile.babyTalkContext, MAX_BABY_TALK_CONTEXT_LENGTH);
+  const wantsAiPuzzles = profile.aiPuzzlesEnabled !== false;
 
   const requirements: DigestRequirements = {
     wantsBabyNames,
     wantsSpiritualSloka,
     wantsBabyTalk,
+    wantsAiPuzzles,
   };
 
   // 4. Check existing daily digest for target dateId
@@ -441,34 +453,67 @@ const processProfileDigest = async (
   }
 
   try {
-    // 6. Fetch recent digests and persisted baby names to avoid repetition
+    // 6. Determine only the missing/requested sections so partial digests never regenerate existing sections
+    const shouldOverride = (field: DailyDigestOverrideField): boolean =>
+      options.force || !isFieldPresent(existingDigest, field);
+
+    const needsMoment = !existingDigest || shouldOverride('card');
+    const needsBabyNames = wantsBabyNames && shouldOverride('babyNames');
+    const needsSpiritualSloka = wantsSpiritualSloka && shouldOverride('spiritualSloka');
+    const needsBabyTalk = wantsBabyTalk && shouldOverride('babyTalk');
+    const needsMindPuzzles = wantsAiPuzzles && shouldOverride('mindPuzzles');
+
+    // Fetch compact recent digests and newest-first bounded generated baby names only when needed
+    const needsDigestHistory = needsMoment || needsSpiritualSloka || needsBabyTalk || needsBabyNames;
     const [recentDigestsList, persistedGeneratedNames] = await Promise.all([
-      fetchRecentDailyDigests(profileRef, RECENT_DIGESTS_LIMIT),
-      wantsBabyNames ? fetchGeneratedBabyNames(profileRef) : Promise.resolve([]),
+      needsDigestHistory
+        ? fetchRecentDailyDigests(profileRef, RECENT_DIGESTS_LIMIT)
+        : Promise.resolve([]),
+      needsBabyNames ? fetchGeneratedBabyNames(profileRef, 300) : Promise.resolve([]),
     ]);
 
-    const recentMoments = recentDigestsList
-      .filter((d) => d.card?.title && d.card?.content)
-      .map((d) => `[${d.category}] ${d.card.title}: ${d.card.content}`);
+    const recentMoments = needsMoment
+      ? recentDigestsList
+          .filter((d) => d.card?.title)
+          .slice(0, 20)
+          .map((d) => `[${d.category}] ${d.card.title.trim()}`)
+      : [];
 
-    const recentBabyNames = Array.from(
-      new Set(
-        [
-          ...persistedGeneratedNames,
-          ...recentDigestsList.flatMap((d) => d.babyNames?.map((b) => b.name) ?? []),
-        ].filter(Boolean),
-      ),
-    );
+    const allKnownBabyNames = needsBabyNames
+      ? Array.from(
+          new Set(
+            [
+              ...persistedGeneratedNames,
+              ...recentDigestsList.flatMap((d) => d.babyNames?.map((b) => b.name) ?? []),
+            ]
+              .map((name) => name.trim())
+              .filter(Boolean),
+          ),
+        )
+      : [];
 
-    const recentSlokas = recentDigestsList
-      .filter((d) => d.spiritualSloka?.originalScript)
-      .map((d) => `${d.spiritualSloka!.source}: ${d.spiritualSloka!.originalScript}`);
+    const recentSlokas = needsSpiritualSloka
+      ? recentDigestsList
+          .map((d) => {
+            const source = d.spiritualSloka?.source?.trim();
+            if (source) return source;
+            const fallback =
+              d.spiritualSloka?.transliteration?.trim() ||
+              d.spiritualSloka?.originalScript?.trim();
+            return fallback ? fallback.slice(0, 40) : '';
+          })
+          .filter(Boolean)
+          .slice(0, 30)
+      : [];
 
-    const recentBabyTalks = recentDigestsList
-      .filter((d) => d.babyTalk?.title)
-      .map((d) => `${d.babyTalk!.title}: ${d.babyTalk!.prompt}`);
+    const recentBabyTalks = needsBabyTalk
+      ? recentDigestsList
+          .filter((d) => d.babyTalk?.title)
+          .slice(0, 20)
+          .map((d) => d.babyTalk!.title.trim())
+      : [];
 
-    // 7. Generate digest via shared AI service (uses profile's Gemini API key strictly in memory)
+    // 7. Generate only needed digest sections via shared AI service (uses profile's Gemini API key strictly in memory)
     const category = CATEGORIES[randomInt(CATEGORIES.length)];
     const aiResponse = await generateDailyDigest(
       {
@@ -476,22 +521,25 @@ const processProfileDigest = async (
         pregnancyDay: age.days,
         category,
         date: options.dateId,
-        recentMoments,
-        mindPuzzleAllocation: DEFAULT_DAILY_MIX_ALLOCATION,
-        ...(wantsBabyNames
+        includeMoment: needsMoment,
+        ...(needsMoment ? { recentMoments } : {}),
+        includeMindPuzzles: needsMindPuzzles,
+        ...(needsMindPuzzles ? { mindPuzzleAllocation: DEFAULT_DAILY_MIX_ALLOCATION } : {}),
+        ...(needsBabyNames
           ? {
               babyNameContext,
               babyNameCount,
-              recentBabyNames,
+              recentBabyNames: allKnownBabyNames.slice(0, 60),
+              excludeBabyNames: allKnownBabyNames,
             }
           : {}),
-        ...(wantsSpiritualSloka
+        ...(needsSpiritualSloka
           ? {
               spiritualSlokaContext,
               recentSlokas,
             }
           : {}),
-        ...(wantsBabyTalk
+        ...(needsBabyTalk
           ? {
               babyTalkEnabled: true,
               babyTalkContext,
@@ -503,9 +551,6 @@ const processProfileDigest = async (
     );
 
     // 8. Merge with any existing partial digest (preserve present fields unless --force)
-    const shouldOverride = (field: DailyDigestOverrideField): boolean =>
-      options.force || !isFieldPresent(existingDigest, field);
-
     const resolveField = <K extends DailyDigestOverrideField>(field: K): DailyDigestResponse[K] => {
       if (shouldOverride(field) || !existingDigest) {
         return aiResponse[field];
@@ -515,7 +560,9 @@ const processProfileDigest = async (
 
     const resolvedSpiritualSloka = resolveField('spiritualSloka');
     const resolvedBabyTalk = resolveField('babyTalk');
-    const rawResolvedPuzzles = sanitizeDailyMindPuzzles(resolveField('mindPuzzles'));
+    const rawResolvedPuzzles = sanitizeDailyMindPuzzles(
+      needsMindPuzzles ? resolveField('mindPuzzles') : existingDigest?.mindPuzzles,
+    );
     const resolvedMindPuzzles = rawResolvedPuzzles
       ? {
           ...rawResolvedPuzzles,

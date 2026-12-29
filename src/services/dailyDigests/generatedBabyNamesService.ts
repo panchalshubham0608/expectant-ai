@@ -1,7 +1,9 @@
-import { doc, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, getDocs, limit, orderBy, query, writeBatch } from 'firebase/firestore';
 import { getGeneratedBabyNamesCollection, requireDb } from '../../lib/collections';
 import type { BabyNameSuggestion, GeneratedBabyName } from '../../models/dailyDigest';
 import { toFavoriteNameId } from './favoriteBabyNamesService';
+
+const DEFAULT_GENERATED_BABY_NAMES_LIMIT = 300;
 
 export const saveGeneratedBabyNames = async (
   userId: string,
@@ -39,10 +41,13 @@ export const saveGeneratedBabyNames = async (
 
 export const getGeneratedBabyNames = async (
   userId: string,
-  profileId: string
+  profileId: string,
+  maxCount: number = DEFAULT_GENERATED_BABY_NAMES_LIMIT
 ): Promise<string[]> => {
   const collectionRef = getGeneratedBabyNamesCollection(userId, profileId);
-  const snapshot = await getDocs(collectionRef);
+  const boundedLimit = Math.max(1, Math.min(500, Math.floor(maxCount)));
+  const q = query(collectionRef, orderBy('createdAt', 'desc'), limit(boundedLimit));
+  const snapshot = await getDocs(q);
 
   return snapshot.docs
     .map((d) => {
