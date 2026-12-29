@@ -1,8 +1,11 @@
 import { SUMMARIZE_REPORT_PROMPT } from "../../prompts/summarize_report";
 import {
+  DEFAULT_MAX_REPORT_INPUT_TOKENS,
+  generateContentWithTokenGuard,
   getGeminiClient,
   getGeminiModel,
   getGeminiThinkingConfig,
+  isGeminiInputTokenLimitError,
   ThinkingLevel,
 } from './geminiCore';
 
@@ -169,12 +172,14 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
   const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
 
   try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents,
-      config: {
-        ...(thinkingConfig ? { thinkingConfig } : {}),
-        systemInstruction: systemInstruction,
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model: model,
+        contents,
+        config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          systemInstruction: systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -313,7 +318,12 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
           ],
         },
       }
-    });
+      },
+      {
+        featureLabel: 'Medical Report Summary',
+        maxInputTokens: DEFAULT_MAX_REPORT_INPUT_TOKENS,
+      }
+    );
 
     if (!response.text) {
       throw new Error('Gemini returned an empty response for this PDF summary.');
@@ -321,6 +331,9 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
 
     return getStructuredSummary(response.text);
   } catch (error: any) {
+    if (isGeminiInputTokenLimitError(error)) {
+      throw error;
+    }
     throw new Error(`Failed to generate a report summary: ${error.message || 'Unknown error'}`);
   }
 };

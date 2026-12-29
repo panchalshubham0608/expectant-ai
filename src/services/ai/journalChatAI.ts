@@ -11,6 +11,8 @@ import {
   type ReminderFrequency,
 } from '../../models/reminder';
 import {
+  DEFAULT_MAX_INPUT_TOKENS,
+  generateContentWithTokenGuard,
   getGeminiClient,
   getGeminiModel,
   getGeminiThinkingConfig,
@@ -1560,15 +1562,17 @@ export const generateJournalChatReply = async (
         ]
       : contextJson;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      ...(abortSignal ? { abortSignal } : {}),
-      ...(thinkingConfig ? { thinkingConfig } : {}),
-      systemInstruction: JOURNAL_CHAT_SYSTEM_INSTRUCTION,
-      responseMimeType: 'application/json',
-      responseSchema: {
+  const response = await generateContentWithTokenGuard(
+    ai,
+    {
+      model,
+      contents,
+      config: {
+        ...(abortSignal ? { abortSignal } : {}),
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+        systemInstruction: JOURNAL_CHAT_SYSTEM_INSTRUCTION,
+        responseMimeType: 'application/json',
+        responseSchema: {
         type: 'OBJECT',
         properties: {
           extracted: {
@@ -1811,7 +1815,12 @@ export const generateJournalChatReply = async (
         required: ['extracted', 'answer'],
       },
     },
-  });
+    },
+    {
+      featureLabel: 'MIRA Chat',
+      maxInputTokens: DEFAULT_MAX_INPUT_TOKENS,
+    }
+  );
 
   if (!response.text) {
     throw new Error('Gemini returned an empty response for the journal chat.');

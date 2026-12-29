@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Camera,
   FileText,
@@ -59,15 +60,6 @@ function ChatInput({
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    const maxHeight = 128;
-    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
-  }, [value]);
 
   useEffect(() => {
     if (isLoading) {
@@ -252,7 +244,7 @@ function ChatInput({
 
   return (
     <>
-      <div className="fixed bottom-16 left-0 right-0 z-20 border-t border-gray-200/50 bg-[#faf9f6]/95 px-4 py-3 backdrop-blur-sm">
+      <div className="relative z-20 shrink-0 border-t border-gray-200/50 bg-[#faf9f6]/95 px-4 py-3 backdrop-blur-sm">
         <div className="mx-auto max-w-md space-y-2.5">
           {/* Validation / Size Error Banner */}
           {attachmentError && (
@@ -471,31 +463,40 @@ function ChatInput({
               </button>
             </div>
 
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={value}
-              disabled={isLoading}
-              readOnly={isLoading}
-              onChange={(e) => {
-                if (!isLoading) onChange(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (
-                  e.key === 'Enter' &&
-                  !e.shiftKey &&
-                  !disabled &&
-                  !isLoading &&
-                  !isProcessingFiles
-                ) {
-                  e.preventDefault();
-                  setIsMenuOpen(false);
-                  onSend();
-                }
-              }}
-              placeholder="Ask anything"
-              className="max-h-32 min-h-[46px] flex-1 resize-none overflow-y-hidden rounded-3xl border border-gray-200 bg-white px-4 py-3 text-sm leading-relaxed text-gray-900 shadow-2xs outline-none transition placeholder:text-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-            />
+            {/* CSS Grid mirror auto-grows height without per-keystroke height:auto reflows on iOS */}
+            <div className="grid min-w-0 flex-1">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none invisible col-start-1 row-start-1 max-h-32 min-h-[46px] overflow-hidden whitespace-pre-wrap break-words rounded-3xl border border-transparent px-4 py-2.5 text-base leading-relaxed sm:text-sm"
+              >
+                {`${value || ' '}\u200b`}
+              </div>
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={value}
+                disabled={isLoading}
+                readOnly={isLoading}
+                onChange={(e) => {
+                  if (!isLoading) onChange(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === 'Enter' &&
+                    !e.shiftKey &&
+                    !disabled &&
+                    !isLoading &&
+                    !isProcessingFiles
+                  ) {
+                    e.preventDefault();
+                    setIsMenuOpen(false);
+                    onSend();
+                  }
+                }}
+                placeholder="Ask anything"
+                className="col-start-1 row-start-1 h-full max-h-32 min-h-[46px] w-full resize-none overflow-y-auto rounded-3xl border border-gray-200 bg-white px-4 py-2.5 text-base leading-relaxed text-gray-900 shadow-2xs outline-none transition placeholder:text-gray-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 sm:text-sm"
+              />
+            </div>
 
             {isLoading ? (
               <button
@@ -529,11 +530,13 @@ function ChatInput({
       </div>
 
       {/* Desktop / Browser Camera Capture Modal */}
-      {isCameraModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
-          onClick={closeCameraModal}
-        >
+      {isCameraModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            onClick={closeCameraModal}
+          >
           <div
             className="w-full max-w-md overflow-hidden rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-gray-100"
             onClick={(e) => e.stopPropagation()}
@@ -624,8 +627,9 @@ function ChatInput({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }

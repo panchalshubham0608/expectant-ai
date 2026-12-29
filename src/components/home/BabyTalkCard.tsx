@@ -169,6 +169,13 @@ export default function BabyTalkCard({
   }
 
   if (error && !babyTalk) {
+    if (error.toLowerCase().includes('token')) {
+      return (
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm">
+          {error}
+        </div>
+      );
+    }
     return null;
   }
 
@@ -216,6 +223,11 @@ export default function BabyTalkCard({
 
         <h4 className="text-base font-bold text-gray-900">{babyTalk.title}</h4>
         <p className="mt-1 text-sm leading-relaxed text-gray-700">{babyTalk.prompt}</p>
+        {error && (
+          <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            {error}
+          </p>
+        )}
 
         <div className="mt-3.5 rounded-2xl bg-white/85 p-4 shadow-sm ring-1 ring-rose-100/80">
           <div className="mb-2 flex items-center justify-between gap-2">

@@ -7,9 +7,11 @@ import {
 } from '../../models/mindPuzzle';
 import { buildDailyMindPuzzlesSchema } from './mindPuzzleService';
 import {
+  generateContentWithTokenGuard,
   getGeminiClient,
   getGeminiModel,
   getGeminiThinkingConfig,
+  isGeminiInputTokenLimitError,
   ThinkingLevel,
 } from './geminiCore';
 
@@ -329,26 +331,33 @@ export const generateDailyDigest = async (
   );
 
   try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: userPrompt,
-      config: {
-        ...(thinkingConfig ? { thinkingConfig } : {}),
-        systemInstruction: buildDailyDigestPrompt({
-          includeMoment: shouldGenerateMoment,
-          includeBabyNames: shouldGenerateBabyNames,
-          includeSpiritualSloka: shouldGenerateSpiritualSloka,
-          includeBabyTalk: shouldGenerateBabyTalk,
-          includeMindPuzzles: shouldGenerateMindPuzzles,
-        }).trim(),
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: 'OBJECT',
-          properties: schemaProperties,
-          required: requiredFields,
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model: model,
+        contents: userPrompt,
+        config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          systemInstruction: buildDailyDigestPrompt({
+            includeMoment: shouldGenerateMoment,
+            includeBabyNames: shouldGenerateBabyNames,
+            includeSpiritualSloka: shouldGenerateSpiritualSloka,
+            includeBabyTalk: shouldGenerateBabyTalk,
+            includeMindPuzzles: shouldGenerateMindPuzzles,
+          }).trim(),
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: schemaProperties,
+            required: requiredFields,
+          },
         },
       },
-    });
+      {
+        featureLabel: 'Daily Digest',
+        maxInputTokens: 30_000,
+      },
+    );
 
     if (!response.text) {
       throw new Error('Gemini returned an empty response for the daily digest.');
@@ -376,6 +385,9 @@ export const generateDailyDigest = async (
         : { mindPuzzles: undefined }),
     };
   } catch (error: unknown) {
+    if (isGeminiInputTokenLimitError(error)) {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : 'Unknown error';
     throw new Error(`Failed to generate daily digest: ${message}`, { cause: error });
   }

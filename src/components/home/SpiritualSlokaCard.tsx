@@ -441,6 +441,13 @@ export default function SpiritualSlokaCard({
   }
 
   if (error && !sloka) {
+    if (error.toLowerCase().includes('token')) {
+      return (
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm">
+          {error}
+        </div>
+      );
+    }
     return null;
   }
 
@@ -495,6 +502,11 @@ export default function SpiritualSlokaCard({
             </button>
           </div>
         </div>
+        {error && (
+          <p className="mb-3 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            {error}
+          </p>
+        )}
 
         <div className="mb-3">
           <span className="inline-block rounded-full bg-amber-100/80 px-3 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200/60">

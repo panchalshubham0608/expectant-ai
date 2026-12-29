@@ -108,7 +108,7 @@ function ChatMediaGalleryModal({
 
   return (
     <div
-      className="fixed inset-0 z-40 bg-[#faf9f6] text-gray-900"
+      className="fixed inset-0 z-[60] bg-[#faf9f6] text-gray-900"
       role="region"
       aria-label="MIRA Shared Media and Documents"
     >

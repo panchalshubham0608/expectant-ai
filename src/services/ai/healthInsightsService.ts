@@ -12,6 +12,7 @@ import { HEALTH_INSIGHTS_PROMPT } from '../../prompts/health_insights';
 import { getPregnancyAge } from '../../utils/pregnancyUtils';
 import { deduplicateDailyLog } from '../../utils/dailyLogDeduplication';
 import {
+  generateContentWithTokenGuard,
   getGeminiClient,
   getGeminiModel,
   getGeminiThinkingConfig,
@@ -193,12 +194,14 @@ export const generateHealthActivityInsight = async (
 
   const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: userPrompt,
-    config: {
-      ...(thinkingConfig ? { thinkingConfig } : {}),
-      systemInstruction: HEALTH_INSIGHTS_PROMPT.trim(),
+  const response = await generateContentWithTokenGuard(
+    ai,
+    {
+      model,
+      contents: userPrompt,
+      config: {
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+        systemInstruction: HEALTH_INSIGHTS_PROMPT.trim(),
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -246,7 +249,12 @@ export const generateHealthActivityInsight = async (
         ],
       },
     },
-  });
+    },
+    {
+      featureLabel: 'Health & Activity Coach',
+      maxInputTokens: 30_000,
+    },
+  );
 
   if (!response.text) {
     throw new Error('Gemini returned an empty response for health insights.');

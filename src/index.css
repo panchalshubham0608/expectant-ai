@@ -70,3 +70,18 @@ body {
   }
 }
 
+/* Prevent iOS/Android native text-selection callout from fighting long-press message selection */
+@media (hover: none) and (pointer: coarse) {
+  .chat-bubble-touch-selectable {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+.chat-bubble-selecting {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+

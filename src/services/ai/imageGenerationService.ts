@@ -1,4 +1,9 @@
-import { getGeminiClient, getGeminiImageModel } from './geminiCore';
+import {
+  generateContentWithTokenGuard,
+  getGeminiClient,
+  getGeminiImageModel,
+  isGeminiInputTokenLimitError,
+} from './geminiCore';
 
 export interface GeneratedImage {
   data: string;
@@ -17,17 +22,24 @@ export const generateImage = async (prompt: string, userApiKey?: string): Promis
     const ai = getGeminiClient(userApiKey);
     const model = getGeminiImageModel();
 
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: prompt,
-      config: {
-        responseModalities: ["IMAGE"],
-        imageConfig: {
-          aspectRatio: "4:3",
-          imageSize: "1K",
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model: model,
+        contents: prompt,
+        config: {
+          responseModalities: ["IMAGE"],
+          imageConfig: {
+            aspectRatio: "4:3",
+            imageSize: "1K",
+          },
         },
       },
-    });
+      {
+        featureLabel: 'Image Generation',
+        maxInputTokens: 10_000,
+      },
+    );
 
     for (const part of response.candidates?.[0]?.content?.parts ?? []) {
       if (part.inlineData?.data) {
@@ -40,6 +52,9 @@ export const generateImage = async (prompt: string, userApiKey?: string): Promis
     throw new Error("Gemini did not return an image.");
 
   } catch (error: any) {
+    if (isGeminiInputTokenLimitError(error)) {
+      throw error;
+    }
     console.error(`Failed to generate image for prompt: "${prompt}"`, error);
     throw new Error(`Image generation failed: ${error.message}`);
   }

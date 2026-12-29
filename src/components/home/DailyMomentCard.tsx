@@ -145,6 +145,13 @@ export default function DailyMomentCard({ userId, profileId }: DailyMomentCardPr
   }
 
   if ((error && !hasMoment) || !moment || !hasMoment) {
+    if (error && error.toLowerCase().includes('token')) {
+      return (
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm">
+          {error}
+        </div>
+      );
+    }
     // Fail silently so we don't break the user's dashboard view if AI fails
     return null;
   }
@@ -191,6 +198,11 @@ export default function DailyMomentCard({ userId, profileId }: DailyMomentCardPr
             <p className="text-sm leading-relaxed text-gray-600">{moment.card.content}</p>
           </div>
         </div>
+        {error && (
+          <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            {error}
+          </p>
+        )}
       </div>
 
       <MomentPreferenceCard
