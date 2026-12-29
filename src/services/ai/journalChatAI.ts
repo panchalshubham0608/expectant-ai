@@ -10,7 +10,15 @@ import {
   type DayOfWeek,
   type ReminderFrequency,
 } from '../../models/reminder';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  DEFAULT_MAX_INPUT_TOKENS,
+  generateContentWithTokenGuard,
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  ThinkingLevel,
+} from './geminiCore';
+import { deduplicateJournalExtraction } from '../../utils/dailyLogDeduplication';
 import {
   buildJournalChatContext,
   type JournalChatContextInput,
@@ -41,17 +49,18 @@ const normalizeExtraction = (
 export const mergeJournalExtraction = (
   current: JournalMessageExtraction,
   next: JournalMessageExtraction
-): JournalMessageExtraction => ({
-  meals: [...(current.meals ?? []), ...(next.meals ?? [])],
-  hydration: [...(current.hydration ?? []), ...(next.hydration ?? [])],
-  symptoms: [...(current.symptoms ?? []), ...(next.symptoms ?? [])],
-  activities: [...(current.activities ?? []), ...(next.activities ?? [])],
-  medications: [...(current.medications ?? []), ...(next.medications ?? [])],
-  mood: next.mood ?? current.mood,
-  sleep: next.sleep ?? current.sleep,
-  notes: [...(current.notes ?? []), ...(next.notes ?? [])],
-  other: [...(current.other ?? []), ...(next.other ?? [])],
-});
+): JournalMessageExtraction =>
+  deduplicateJournalExtraction({
+    meals: [...(current.meals ?? []), ...(next.meals ?? [])],
+    hydration: [...(current.hydration ?? []), ...(next.hydration ?? [])],
+    symptoms: [...(current.symptoms ?? []), ...(next.symptoms ?? [])],
+    activities: [...(current.activities ?? []), ...(next.activities ?? [])],
+    medications: [...(current.medications ?? []), ...(next.medications ?? [])],
+    mood: next.mood ?? current.mood,
+    sleep: next.sleep ?? current.sleep,
+    notes: [...(current.notes ?? []), ...(next.notes ?? [])],
+    other: [...(current.other ?? []), ...(next.other ?? [])],
+  });
 
 const EMPTY_EXTRACTION: JournalMessageExtraction = {
   meals: [],
@@ -1434,7 +1443,7 @@ You have full access to the expectant's context in the JSON payload:
 - "activeReminders": Daily/weekly reminders configured by the expectant.
 - "healthActivityInsight": The latest AI Health & Activity Coach assessment generated for the expectant (headline, summary, activityStatus, activityStatusLabel, activityScore, overallScore, personalized recommendedDailySteps & recommendedActiveMinutes targets, weeklyProgressNote, positive highlights, nextActions, and stage-specific precautions).
 - "physicalActivityOverview": Aggregated 7-day and today's physical activity combining synced Google Health data (daily steps, active minutes, distance in km, active calories, and synced workouts with heart rate) and manually logged exercises, along with percentage progress toward her personalized daily step and active-minute goals.
-- "recentDailyLogs" & "knownState": Recent daily journal logs (meals, hydration, symptoms, mood, sleep, activities, activitySummary, medications taken, notes).
+- "recentDailyLogs" (and optional "knownState"): Recent daily journal logs (meals, hydration, symptoms, mood, sleep, activities, activitySummary, medications taken, notes).
 - "recentConversation": The ongoing chat history.
 - "currentMessage": The expectant's latest message or question.
 - "attachedFiles": Metadata for any photos (from Camera or Gallery) or documents (such as PDFs, lab results, prescriptions, or text/CSV files) attached by the expectant with "currentMessage". The actual image/document binary contents are attached directly as inline multimodal parts.
@@ -1458,7 +1467,7 @@ YOUR RESPONSIBILITIES:
    - If the expectant describes urgent red-flag symptoms (e.g., severe abdominal pain, heavy vaginal bleeding, severe headache with vision changes, high fever, or noticeably reduced fetal movement), gently advise contacting their care provider or hospital right away.
 
 3. Structured Daily Journal Extraction ("extracted"):
-   - Extract ONLY newly mentioned journal facts from "currentMessage" and any attached photos/documents (do NOT repeat items already present in "knownState" or "recentConversation").
+   - Extract ONLY newly mentioned journal facts from "currentMessage" and any attached photos/documents (do NOT repeat items already present in "recentDailyLogs", "knownState", or "recentConversation").
    - If "currentMessage" (and any attached file) is purely a question (e.g., asking about a report or appointment) and does not log any new meals, hydration, symptoms, mood, sleep, activities, or medications taken, return empty arrays in "extracted".
 
 4. Optional Follow-Up ("followUpQuestion"):
@@ -1534,7 +1543,8 @@ export const generateJournalChatReply = async (
   const model = getGeminiModel();
 
   const context = buildJournalChatContext(contextInput);
-  const contextJson = JSON.stringify(context, null, 2);
+  const contextJson = JSON.stringify(context);
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
   const validAttachments = (contextInput.attachments ?? []).filter(
     (att) => Boolean(att.base64Data && att.mimeType)
   );
@@ -1552,14 +1562,17 @@ export const generateJournalChatReply = async (
         ]
       : contextJson;
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      ...(abortSignal ? { abortSignal } : {}),
-      systemInstruction: JOURNAL_CHAT_SYSTEM_INSTRUCTION,
-      responseMimeType: 'application/json',
-      responseSchema: {
+  const response = await generateContentWithTokenGuard(
+    ai,
+    {
+      model,
+      contents,
+      config: {
+        ...(abortSignal ? { abortSignal } : {}),
+        ...(thinkingConfig ? { thinkingConfig } : {}),
+        systemInstruction: JOURNAL_CHAT_SYSTEM_INSTRUCTION,
+        responseMimeType: 'application/json',
+        responseSchema: {
         type: 'OBJECT',
         properties: {
           extracted: {
@@ -1802,7 +1815,12 @@ export const generateJournalChatReply = async (
         required: ['extracted', 'answer'],
       },
     },
-  });
+    },
+    {
+      featureLabel: 'MIRA Chat',
+      maxInputTokens: DEFAULT_MAX_INPUT_TOKENS,
+    }
+  );
 
   if (!response.text) {
     throw new Error('Gemini returned an empty response for the journal chat.');
@@ -1818,7 +1836,9 @@ export const generateJournalChatReply = async (
     suggestedVitals?: Partial<ChatSuggestedVitals>;
   }>;
 
-  const extracted = normalizeExtraction(parsed.extracted ?? EMPTY_EXTRACTION);
+  const extracted = deduplicateJournalExtraction(
+    normalizeExtraction(parsed.extracted ?? EMPTY_EXTRACTION)
+  );
   const merged = contextInput.knownState
     ? mergeJournalExtraction(contextInput.knownState, extracted)
     : extracted;
@@ -1843,6 +1863,7 @@ export const generateJournalChatReply = async (
 
   return {
     extracted: merged,
+    newlyExtracted: extracted,
     reply: {
       answer:
         parsed.answer ||

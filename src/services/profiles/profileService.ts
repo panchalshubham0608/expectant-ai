@@ -70,6 +70,7 @@ const toProfile = (
     spiritualSlokaContext: data.spiritualSlokaContext ?? "",
     babyTalkEnabled: data.babyTalkEnabled ?? false,
     babyTalkContext: data.babyTalkContext ?? "",
+    aiPuzzlesEnabled: data.aiPuzzlesEnabled ?? true,
     customMessage: data.customMessage ?? "",
     customMessageUpdatedAt:
       data.customMessageUpdatedAt?.toDate?.()?.toISOString() ??
@@ -329,6 +330,18 @@ export const saveBabyTalkPreferences = async (
   await updateDoc(docSnap.ref, {
     babyTalkEnabled: preferences.babyTalkEnabled,
     babyTalkContext: (preferences.babyTalkContext ?? '').trim(),
+    updatedAt: serverTimestamp(),
+  });
+};
+
+export const saveAiPuzzlesPreference = async (
+  userId: string,
+  profileId: string,
+  aiPuzzlesEnabled: boolean,
+): Promise<void> => {
+  const docSnap = await getUpdatableProfileDocSnap(profileId, userId);
+  await updateDoc(docSnap.ref, {
+    aiPuzzlesEnabled: Boolean(aiPuzzlesEnabled),
     updatedAt: serverTimestamp(),
   });
 };

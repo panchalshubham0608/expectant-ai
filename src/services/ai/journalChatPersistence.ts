@@ -18,12 +18,18 @@ import type { ConversationMessage } from '../../models/chat';
 import type { DailyLog } from '../../models/dailylLog';
 import type { Note } from '../../models/note';
 import type { ExpectantProfile } from '../../models/profile';
+import type { Symptom } from '../../models/symptom';
+import type { VitalLog } from '../../models/vital';
 import {
   getDailyLogsCollection,
   getJournalChatsCollection,
   requireDb,
 } from '../../lib/collections';
 import { getPregnancyAge } from '../../utils/pregnancyUtils';
+import {
+  deduplicateDailyLog,
+  hasJournalExtractionContent,
+} from '../../utils/dailyLogDeduplication';
 import type {
   ChatSuggestedAppointment,
   ChatSuggestedReminder,
@@ -214,7 +220,39 @@ export const upsertDailyLogFromExtraction = async (
   const dateKey = getDateKey(options?.date);
   const dailyLogRef = doc(getDailyLogsCollection(userId, profileId), dateKey);
   const snapshot = await getDoc(dailyLogRef);
-  const previous = snapshot.exists() ? (snapshot.data() as Partial<DailyLog>) : {};
+  const rawPrevious = snapshot.exists() ? (snapshot.data() as Partial<DailyLog>) : {};
+  const { cleaned: previous, removedCount: previousDupesRemoved } =
+    deduplicateDailyLog(rawPrevious);
+
+  const hasNewContent = hasJournalExtractionContent(extraction);
+  if (!hasNewContent && previousDupesRemoved === 0 && snapshot.exists()) {
+    return previous as DailyLog;
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // Stamp timestamps on newly extracted items missing one so legitimate separate entries
+  // logged later in the same day stay distinct while identical duplicates still collapse.
+  const stampedMeals = asNonEmptyArray((extraction.meals as Meal[]) ?? []).map((meal) => ({
+    ...meal,
+    consumedAt: meal.consumedAt || nowIso,
+  }));
+  const stampedHydration = asNonEmptyArray((extraction.hydration as HydrationLog[]) ?? []).map(
+    (entry) => ({
+      ...entry,
+      timestamp: entry.timestamp || nowIso,
+    }),
+  );
+  const stampedActivities = asNonEmptyArray((extraction.activities as Activity[]) ?? []).map(
+    (activity) => ({
+      ...activity,
+      timestamp: activity.timestamp || nowIso,
+    }),
+  );
+  const stampedSymptoms = asNonEmptyArray((extraction.symptoms as Symptom[]) ?? []).map((symptom) => ({
+    ...symptom,
+    startedAt: symptom.startedAt || nowIso,
+  }));
 
   const age = getPregnancyAge(
     options?.profile?.lastMenstrualPeriod,
@@ -222,29 +260,23 @@ export const upsertDailyLogFromExtraction = async (
   );
   const calculatedWeek = age && !age.isFuture ? age.currentWeek : undefined;
 
-  const merged: DailyLog = {
+  const { cleaned: merged } = deduplicateDailyLog<DailyLog>({
     id: dateKey,
     profileId,
     date: dateKey,
     pregnancyWeek: calculatedWeek ?? previous.pregnancyWeek ?? 1,
     status: 'ongoing',
-    meals: [
-      ...asNonEmptyArray((previous.meals as Meal[]) ?? []),
-      ...asNonEmptyArray((extraction.meals as Meal[]) ?? []),
-    ],
+    meals: [...asNonEmptyArray((previous.meals as Meal[]) ?? []), ...stampedMeals],
     hydration: [
       ...asNonEmptyArray((previous.hydration as HydrationLog[]) ?? []),
-      ...asNonEmptyArray((extraction.hydration as HydrationLog[]) ?? []),
+      ...stampedHydration,
     ],
     activities: [
       ...asNonEmptyArray((previous.activities as Activity[]) ?? []),
-      ...asNonEmptyArray((extraction.activities as Activity[]) ?? []),
+      ...stampedActivities,
     ],
     ...(previous.activitySummary ? { activitySummary: previous.activitySummary } : {}),
-    symptoms: [
-      ...asNonEmptyArray((previous.symptoms as any[]) ?? []),
-      ...asNonEmptyArray((extraction.symptoms as any[]) ?? []),
-    ],
+    symptoms: [...asNonEmptyArray((previous.symptoms as Symptom[]) ?? []), ...stampedSymptoms],
     medications: [
       ...asNonEmptyArray((previous.medications as MedicationLog[]) ?? []),
       ...asNonEmptyArray((extraction.medications as MedicationLog[]) ?? []),
@@ -252,22 +284,20 @@ export const upsertDailyLogFromExtraction = async (
     ...(extraction.sleep || previous.sleep
       ? { sleep: (extraction.sleep ?? previous.sleep) as DailyLog['sleep'] }
       : {}),
-    vitals: [...asNonEmptyArray((previous.vitals ?? []) as any[])],
+    vitals: [...asNonEmptyArray((previous.vitals ?? []) as VitalLog[])],
     ...(extraction.mood || previous.mood
       ? { mood: (extraction.mood ?? previous.mood) as DailyLog['mood'] }
       : {}),
     notes: [
       ...asNonEmptyArray((previous.notes as Note[]) ?? []),
-      ...(extraction.notes ?? []).map(
-        (entry) => ({ text: entry, time: new Date().toISOString() }) as Note
-      ),
+      ...(extraction.notes ?? []).map((entry) => ({ text: entry, time: nowIso }) as Note),
       ...(extraction.other ?? []).map(
-        (entry) => ({ text: `[Other] ${entry}`, time: new Date().toISOString() }) as Note
+        (entry) => ({ text: `[Other] ${entry}`, time: nowIso }) as Note
       ),
     ],
-    createdAt: previous.createdAt ?? new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
+    createdAt: previous.createdAt ?? nowIso,
+    updatedAt: nowIso,
+  });
 
   await setDoc(dailyLogRef, stripUndefinedDeep(merged), { merge: true });
   return merged;
@@ -315,10 +345,13 @@ export const subscribeToRecentDailyLogs = (
   return onSnapshot(
     q,
     (snapshot) => {
-      const logs = snapshot.docs.map((docSnapshot) => ({
-        id: docSnapshot.id,
-        ...docSnapshot.data(),
-      })) as DailyLog[];
+      const logs = snapshot.docs.map((docSnapshot) => {
+        const rawLog = {
+          id: docSnapshot.id,
+          ...docSnapshot.data(),
+        } as DailyLog;
+        return deduplicateDailyLog(rawLog).cleaned;
+      });
       onUpdate(logs);
     },
     () => undefined

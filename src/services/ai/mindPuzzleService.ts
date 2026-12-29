@@ -20,7 +20,14 @@ import {
   getFallbackRiddlePuzzles,
   getFallbackWordScramblePuzzles,
 } from '../../utils/fallbackMindPuzzles';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  generateContentWithTokenGuard,
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  isGeminiInputTokenLimitError,
+  ThinkingLevel,
+} from './geminiCore';
 
 export const FIVE_CLUES_PUZZLE_SCHEMA = {
   type: 'OBJECT',
@@ -358,19 +365,28 @@ export const generateSingleMindPuzzle = async <K extends MindPuzzleKind>(
   };
 
   let lastError: Error | null = null;
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
 
   // Retry once if the model occasionally slips on uniqueness or word-format constraints
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: userPrompt,
-        config: {
-          systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
-          responseMimeType: 'application/json',
-          responseSchema: schemaByKind[kind],
+      const response = await generateContentWithTokenGuard(
+        ai,
+        {
+          model,
+          contents: userPrompt,
+          config: {
+            ...(thinkingConfig ? { thinkingConfig } : {}),
+            systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
+            responseMimeType: 'application/json',
+            responseSchema: schemaByKind[kind],
+          },
         },
-      });
+        {
+          featureLabel: 'Mindful Play Puzzles',
+          maxInputTokens: 25_000,
+        },
+      );
 
       if (!response.text) {
         throw new Error('Gemini returned an empty response for this puzzle.');
@@ -383,6 +399,9 @@ export const generateSingleMindPuzzle = async <K extends MindPuzzleKind>(
 
       lastError = new Error('Generated puzzle did not pass validation.');
     } catch (err: unknown) {
+      if (isGeminiInputTokenLimitError(err)) {
+        throw err;
+      }
       lastError = err instanceof Error ? err : new Error('Unknown puzzle generation error');
       if (lastError.message.toLowerCase().includes('api key')) {
         break;
@@ -451,16 +470,26 @@ export const generateMindPuzzlesSet = async (
     .filter(Boolean)
     .join('\n');
 
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
+
   try {
-    const response = await ai.models.generateContent({
-      model,
-      contents: userPrompt,
-      config: {
-        systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
-        responseMimeType: 'application/json',
-        responseSchema: buildDailyMindPuzzlesSchema(allocation),
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model,
+        contents: userPrompt,
+        config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          systemInstruction: MIND_PUZZLES_SYSTEM_PROMPT.trim(),
+          responseMimeType: 'application/json',
+          responseSchema: buildDailyMindPuzzlesSchema(allocation),
+        },
       },
-    });
+      {
+        featureLabel: 'Mindful Play Puzzles',
+        maxInputTokens: 25_000,
+      },
+    );
 
     if (!response.text) {
       throw new Error('Gemini returned an empty response for daily puzzles.');
@@ -493,6 +522,9 @@ export const generateMindPuzzlesSet = async (
       updatedAt: Date.now(),
     };
   } catch (err: unknown) {
+    if (isGeminiInputTokenLimitError(err)) {
+      throw err;
+    }
     const msg = err instanceof Error ? err.message : 'Unknown error';
     throw new Error(`Failed to generate daily puzzles: ${msg}`, { cause: err });
   }

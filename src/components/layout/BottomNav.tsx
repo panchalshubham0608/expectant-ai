@@ -32,6 +32,7 @@ import ApiKeyDialog from '../profile/ApiKeyDialog';
 import BabyNameSettingsDialog from '../profile/BabyNameSettingsDialog';
 import SpiritualSlokaSettingsDialog from '../profile/SpiritualSlokaSettingsDialog';
 import BabyTalkSettingsDialog from '../profile/BabyTalkSettingsDialog';
+import MindPlaySettingsDialog from '../profile/MindPlaySettingsDialog';
 import CustomMessageDialog from '../profile/CustomMessageDialog';
 import MomentPreferenceCard from '../../features/health/components/MomentPreferenceCard';
 
@@ -45,6 +46,7 @@ function BottomNav() {
   const [isBabyNamesDialogOpen, setIsBabyNamesDialogOpen] = useState(false);
   const [isSpiritualSlokaDialogOpen, setIsSpiritualSlokaDialogOpen] = useState(false);
   const [isBabyTalkDialogOpen, setIsBabyTalkDialogOpen] = useState(false);
+  const [isMindPlaySettingsOpen, setIsMindPlaySettingsOpen] = useState(false);
   const [isCustomMessageDialogOpen, setIsCustomMessageDialogOpen] = useState(false);
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
@@ -376,6 +378,28 @@ function BottomNav() {
                       type="button"
                       onClick={() => {
                         setIsMenuOpen(false);
+                        setIsMindPlaySettingsOpen(true);
+                      }}
+                      className="flex w-full items-center justify-between border-b border-gray-100 px-3.5 py-2.5 text-left text-sm font-medium text-gray-700 transition hover:bg-white"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Puzzle size={17} className="text-indigo-600" />
+                        <span>AI Mind Puzzles</span>
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          profile?.aiPuzzlesEnabled !== false
+                            ? 'bg-indigo-50 text-indigo-700'
+                            : 'bg-gray-200 text-gray-600'
+                        }`}
+                      >
+                        {profile?.aiPuzzlesEnabled !== false ? 'On' : 'Off'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMenuOpen(false);
                         setIsApiKeyDialogOpen(true);
                       }}
                       className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-gray-700 transition hover:bg-white"
@@ -484,6 +508,15 @@ function BottomNav() {
           profileId={id}
           initialEnabled={profile?.babyTalkEnabled}
           initialContext={profile?.babyTalkContext}
+        />
+      )}
+      {user && id && (
+        <MindPlaySettingsDialog
+          isOpen={isMindPlaySettingsOpen}
+          onClose={() => setIsMindPlaySettingsOpen(false)}
+          userId={user.uid}
+          profileId={id}
+          initialEnabled={profile?.aiPuzzlesEnabled}
         />
       )}
       {user && id && (

@@ -1,6 +1,13 @@
 import { endOfWeek, formatISO, startOfWeek } from 'date-fns';
 import { WEEKLY_UPDATE_PROMPT } from '../../prompts/weekly_update_prompt';
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  generateContentWithTokenGuard,
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  isGeminiInputTokenLimitError,
+  ThinkingLevel,
+} from './geminiCore';
 
 export interface WeeklyUpdateRequest {
   pregnancyWeek: number;
@@ -72,12 +79,17 @@ async function generateWeeklyUpdateContent(
 - End Date: ${request.endDate}
 `;
 
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.MINIMAL, model);
+
   try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents: userPrompt,
-      config: {
-        systemInstruction: WEEKLY_UPDATE_PROMPT.trim(),
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model: model,
+        contents: userPrompt,
+        config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          systemInstruction: WEEKLY_UPDATE_PROMPT.trim(),
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -147,7 +159,12 @@ async function generateWeeklyUpdateContent(
           ],
         },
       },
-    });
+      },
+      {
+        featureLabel: 'Weekly Update',
+        maxInputTokens: 20_000,
+      },
+    );
 
     if (!response.text) {
       throw new Error('Gemini returned an empty response for the weekly update.');
@@ -155,6 +172,9 @@ async function generateWeeklyUpdateContent(
 
     return JSON.parse(response.text) as WeeklyUpdateResponse;
   } catch (error: any) {
+    if (isGeminiInputTokenLimitError(error)) {
+      throw error;
+    }
     console.error('Failed to generate weekly update content:', error);
     throw new Error(`Failed to generate weekly update content: ${error.message || 'Unknown error'}`);
   }

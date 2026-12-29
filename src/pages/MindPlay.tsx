@@ -26,7 +26,7 @@ import {
   type DailyMindPuzzles,
   type MindPuzzleKind,
 } from '../models/mindPuzzle';
-import { getGeminiApiKey } from '../services/profiles/profileService';
+import { getGeminiApiKey, saveAiPuzzlesPreference } from '../services/profiles/profileService';
 import {
   getTodayDateId,
   subscribeToDailyDigest,
@@ -390,6 +390,7 @@ export default function MindPlay() {
   const [isUsingOfflineFallback, setIsUsingOfflineFallback] = useState(false);
   const [isLoadingInitial, setIsLoadingInitial] = useState(true);
   const [isEnsuringAi, setIsEnsuringAi] = useState(false);
+  const [isSavingAiToggle, setIsSavingAiToggle] = useState(false);
   const [regeneratingTarget, setRegeneratingTarget] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [sessionSolvedByKey, setSessionSolvedByKey] = useState<
@@ -440,9 +441,12 @@ export default function MindPlay() {
   }, [userId, id, todayId]);
 
   const hasProfile = Boolean(profile);
+  const isAiPuzzlesEnabled = profile?.aiPuzzlesEnabled !== false;
 
   useEffect(() => {
-    if (!userId || !id || !hasProfile) return;
+    if (!userId || !id || !hasProfile || !isAiPuzzlesEnabled) {
+      return;
+    }
     let mounted = true;
 
     const loadTodayPuzzles = async () => {
@@ -451,7 +455,7 @@ export default function MindPlay() {
       try {
         const apiKey = await getGeminiApiKey(userId, id).catch(() => undefined);
         const ensured = await ensureTodayMindPuzzles(userId, id, apiKey || undefined);
-        if (mounted) {
+        if (mounted && ensured) {
           setPuzzles(ensured);
           setIsUsingOfflineFallback(false);
         }
@@ -475,7 +479,25 @@ export default function MindPlay() {
     return () => {
       mounted = false;
     };
-  }, [userId, id, hasProfile]);
+  }, [userId, id, hasProfile, isAiPuzzlesEnabled]);
+
+  const handleToggleAiPuzzles = async (nextEnabled: boolean) => {
+    if (!userId || !id || isSavingAiToggle) return;
+    setIsSavingAiToggle(true);
+    setAiError(null);
+    try {
+      await saveAiPuzzlesPreference(userId, id, nextEnabled);
+      if (!nextEnabled) {
+        setIsEnsuringAi(false);
+      }
+    } catch (err: unknown) {
+      setAiError(
+        err instanceof Error ? err.message : 'Could not update AI puzzle preference right now.'
+      );
+    } finally {
+      setIsSavingAiToggle(false);
+    }
+  };
 
   const recordSkipIfUnsolved = () => {
     const opened = openedPuzzleRef.current;
@@ -504,7 +526,7 @@ export default function MindPlay() {
   };
 
   const handleRegenerateAll = async (prefsOverride?: MindPuzzlePreferences) => {
-    if (!userId || !id || regeneratingTarget !== null) return;
+    if (!userId || !id || regeneratingTarget !== null || !isAiPuzzlesEnabled) return;
     setRegeneratingTarget('all');
     setAiError(null);
 
@@ -557,7 +579,7 @@ export default function MindPlay() {
     setIsMixModalOpen(false);
 
     if (refreshToday) {
-      if (isUsingOfflineFallback) {
+      if (isUsingOfflineFallback || !isAiPuzzlesEnabled) {
         setPuzzles(getFallbackDailyMindPuzzles(computeDailyMixAllocation(saved)));
       } else {
         await handleRegenerateAll(saved);
@@ -784,21 +806,32 @@ export default function MindPlay() {
             </p>
           </div>
 
-          {activeTab === 'ai' && (
-            <button
-              type="button"
-              onClick={() => handleRegenerateAll()}
-              disabled={regeneratingTarget !== null || isEnsuringAi}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/30 disabled:opacity-60"
-            >
-              {regeneratingTarget === 'all' ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <RefreshCw size={13} />
-              )}
-              <span>Refresh puzzles</span>
-            </button>
-          )}
+          {activeTab === 'ai' &&
+            (isAiPuzzlesEnabled ? (
+              <button
+                type="button"
+                onClick={() => handleRegenerateAll()}
+                disabled={regeneratingTarget !== null || isEnsuringAi}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/30 disabled:opacity-60"
+              >
+                {regeneratingTarget === 'all' ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={13} />
+                )}
+                <span>Refresh puzzles</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleToggleAiPuzzles(true)}
+                disabled={isSavingAiToggle}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/30 disabled:opacity-60"
+              >
+                <Sparkles size={13} />
+                <span>{isSavingAiToggle ? 'Enabling…' : 'AI Puzzles: Off'}</span>
+              </button>
+            ))}
         </div>
       </div>
 
@@ -856,14 +889,30 @@ export default function MindPlay() {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setIsMixModalOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/70 transition hover:bg-indigo-100 active:scale-95"
-                >
-                  <SlidersHorizontal size={11} />
-                  <span>Customize mix</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isSavingAiToggle}
+                    onClick={() => handleToggleAiPuzzles(!isAiPuzzlesEnabled)}
+                    aria-pressed={isAiPuzzlesEnabled}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50 ${
+                      isAiPuzzlesEnabled
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70 hover:bg-emerald-100'
+                        : 'bg-gray-100 text-gray-600 ring-1 ring-gray-200 hover:bg-gray-200'
+                    }`}
+                  >
+                    <Sparkles size={11} />
+                    <span>{isAiPuzzlesEnabled ? 'AI: On' : 'AI: Off'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMixModalOpen(true)}
+                    className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/70 transition hover:bg-indigo-100 active:scale-95"
+                  >
+                    <SlidersHorizontal size={11} />
+                    <span>Customize mix</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1026,14 +1075,81 @@ export default function MindPlay() {
               </div>
             )}
 
-            {isUsingOfflineFallback && (
-              <div className="rounded-2xl bg-indigo-50/70 px-4 py-2.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-100">
-                Playing curated offline sample puzzles. Tap <strong>Refresh puzzles</strong> anytime
-                when Gemini is ready.
+            {!isAiPuzzlesEnabled && totalAiPuzzles > 0 && !isUsingOfflineFallback && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-100/90 px-4 py-2.5 text-xs text-slate-700 ring-1 ring-slate-200/80">
+                <span>
+                  AI puzzle generation is <strong>paused</strong> to save Gemini billing. No new
+                  puzzles will be generated automatically.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleToggleAiPuzzles(true)}
+                  disabled={isSavingAiToggle}
+                  className="font-semibold text-indigo-700 underline-offset-2 hover:underline disabled:opacity-50"
+                >
+                  Turn back on
+                </button>
               </div>
             )}
 
-            {isBusyLoadingAi ? (
+            {isUsingOfflineFallback && (
+              <div className="rounded-2xl bg-indigo-50/70 px-4 py-2.5 text-xs font-medium text-indigo-800 ring-1 ring-indigo-100">
+                {isAiPuzzlesEnabled ? (
+                  <>
+                    Playing curated offline sample puzzles. Tap <strong>Refresh puzzles</strong>{' '}
+                    anytime when Gemini is ready.
+                  </>
+                ) : (
+                  <>
+                    Playing curated offline sample puzzles (zero Gemini API usage). Re-enable{' '}
+                    <strong>AI: On</strong> anytime for daily AI puzzles.
+                  </>
+                )}
+              </div>
+            )}
+
+            {!isAiPuzzlesEnabled && totalAiPuzzles === 0 && !isLoadingInitial ? (
+              <div className="rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-gray-100">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <Puzzle size={22} />
+                </div>
+                <h2 className="mt-3 text-base font-bold text-gray-900">
+                  AI puzzle generation is turned off
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-gray-500">
+                  Daily Gemini puzzle requests are paused to avoid extra API billing (including
+                  scheduled nightly digests). You can still play all {BUILT_IN_ACTIVITIES_CATALOG.length}{' '}
+                  built-in offline games or curated sample puzzles at zero cost.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateNavState({ activeTab: 'builtin' })}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                  >
+                    <Puzzle size={13} />
+                    <span>Built-in offline games</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUseOfflineSamples}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200/80 transition hover:bg-indigo-100"
+                  >
+                    <Play size={13} />
+                    <span>Play offline sample puzzles</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAiPuzzles(true)}
+                    disabled={isSavingAiToggle}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-gray-700 ring-1 ring-gray-200 transition hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <Sparkles size={13} />
+                    <span>{isSavingAiToggle ? 'Enabling…' : 'Enable AI puzzles'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : isBusyLoadingAi ? (
               <div className="flex items-center gap-3 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100">
                 <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
                 <div>
@@ -1085,22 +1201,34 @@ export default function MindPlay() {
                         All caught up here!
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-gray-600">
-                        You&apos;ve solved these puzzles for now. Revisit any solved card below,
-                        try Built-In Activities, or refresh for a fresh set.
+                        {isAiPuzzlesEnabled
+                          ? "You've solved these puzzles for now. Revisit any solved card below, try Built-In Activities, or refresh for a fresh set."
+                          : "You've solved these puzzles for now. Revisit any solved card below or jump into Built-In Activities for offline play."}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => handleRegenerateAll()}
-                        disabled={regeneratingTarget !== null}
-                        className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
-                      >
-                        {regeneratingTarget === 'all' ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <RefreshCw size={13} />
-                        )}
-                        <span>Refresh puzzles</span>
-                      </button>
+                      {isAiPuzzlesEnabled ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRegenerateAll()}
+                          disabled={regeneratingTarget !== null}
+                          className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+                        >
+                          {regeneratingTarget === 'all' ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <RefreshCw size={13} />
+                          )}
+                          <span>Refresh puzzles</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => updateNavState({ activeTab: 'builtin' })}
+                          className="mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                        >
+                          <Puzzle size={13} />
+                          <span>Explore Built-In Activities</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </section>
@@ -1297,7 +1425,10 @@ export default function MindPlay() {
         <PuzzleMixModal
           isOpen={isMixModalOpen}
           preferences={puzzlePrefs}
+          aiPuzzlesEnabled={isAiPuzzlesEnabled}
+          isSavingAiToggle={isSavingAiToggle}
           isRefreshing={regeneratingTarget === 'all'}
+          onToggleAiPuzzles={handleToggleAiPuzzles}
           onSave={handleSavePuzzleMix}
           onReset={handleResetPuzzleMix}
           onClose={() => setIsMixModalOpen(false)}

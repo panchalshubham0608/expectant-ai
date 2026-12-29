@@ -1,5 +1,13 @@
 import { SUMMARIZE_REPORT_PROMPT } from "../../prompts/summarize_report";
-import { getGeminiClient, getGeminiModel } from './geminiCore';
+import {
+  DEFAULT_MAX_REPORT_INPUT_TOKENS,
+  generateContentWithTokenGuard,
+  getGeminiClient,
+  getGeminiModel,
+  getGeminiThinkingConfig,
+  isGeminiInputTokenLimitError,
+  ThinkingLevel,
+} from './geminiCore';
 
 import type { Report, ReportSummary, ReportMetadata, ReportHistoricalComparison, ReportType } from '../../models/report';
 
@@ -139,13 +147,21 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
 
   if (historicalReports.length > 0) {
     const historyText = JSON.stringify(
-      historicalReports.map((r: any) => ({
+      historicalReports.slice(0, 6).map((r) => ({
         reportType: r.reportType,
         reportDate: r.reportDate || r.metadata?.reportDate,
-        metadata: r.metadata,
-        measurements: r.measurements,
-        diagnoses: r.diagnoses,
-        medicines: r.medicines,
+        ...(r.metadata?.pregnancyWeek ? { pregnancyWeek: r.metadata.pregnancyWeek } : {}),
+        ...(r.measurements?.length
+          ? {
+              measurements: r.measurements.map((m) => ({
+                label: m.label,
+                value: m.value,
+                ...(m.unit ? { unit: m.unit } : {}),
+              })),
+            }
+          : {}),
+        ...(r.diagnoses?.length ? { diagnoses: r.diagnoses } : {}),
+        ...(r.medicines?.length ? { medicines: r.medicines.map((med) => med.name) } : {}),
       }))
     );
     systemInstruction = systemInstruction.replace('{{HISTORICAL_REPORTS}}', historyText);
@@ -153,12 +169,17 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
     systemInstruction = systemInstruction.replace('{{HISTORICAL_REPORTS}}', 'None provided.');
   }
 
+  const thinkingConfig = getGeminiThinkingConfig(ThinkingLevel.LOW, model);
+
   try {
-    const response = await ai.models.generateContent({
-      model: model,
-      contents,
-      config: {
-        systemInstruction: systemInstruction,
+    const response = await generateContentWithTokenGuard(
+      ai,
+      {
+        model: model,
+        contents,
+        config: {
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+          systemInstruction: systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
@@ -297,7 +318,12 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
           ],
         },
       }
-    });
+      },
+      {
+        featureLabel: 'Medical Report Summary',
+        maxInputTokens: DEFAULT_MAX_REPORT_INPUT_TOKENS,
+      }
+    );
 
     if (!response.text) {
       throw new Error('Gemini returned an empty response for this PDF summary.');
@@ -305,6 +331,9 @@ export const summarizePdfReport = async (file: File, historicalReports: Report[]
 
     return getStructuredSummary(response.text);
   } catch (error: any) {
+    if (isGeminiInputTokenLimitError(error)) {
+      throw error;
+    }
     throw new Error(`Failed to generate a report summary: ${error.message || 'Unknown error'}`);
   }
 };

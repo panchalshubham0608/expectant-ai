@@ -50,14 +50,24 @@ export default function WeeklyUpdates() {
 
   const handleGenerate = async () => {
     if (!userId || !id) return;
-    const apiKey = await getGeminiApiKey(userId, id).catch(() => undefined);
-    await generateAndSaveWeeklyUpdate(userId, id, apiKey || undefined);
+    setError(null);
+    try {
+      const apiKey = await getGeminiApiKey(userId, id).catch(() => undefined);
+      await generateAndSaveWeeklyUpdate(userId, id, apiKey || undefined);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to generate weekly update');
+    }
   };
 
-  const handleRegenerate = async (_: number) => {
+  const handleRegenerate = async () => {
     if (!userId || !id) return;
-    const apiKey = await getGeminiApiKey(userId, id).catch(() => undefined);
-    await generateAndSaveWeeklyUpdate(userId, id, apiKey || undefined);
+    setError(null);
+    try {
+      const apiKey = await getGeminiApiKey(userId, id).catch(() => undefined);
+      await generateAndSaveWeeklyUpdate(userId, id, apiKey || undefined);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to regenerate weekly update');
+    }
   };
 
   return (

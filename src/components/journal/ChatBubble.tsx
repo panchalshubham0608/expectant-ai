@@ -716,8 +716,11 @@ function ChatBubble({
   }, [hasAttachments, attachments]);
 
   const longPressTimerRef = useRef<number | null>(null);
+  const longPressResetTimerRef = useRef<number | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
   const didLongPressRef = useRef(false);
+  const suppressUntilRef = useRef(0);
+  const lastPointerTypeRef = useRef<string>('touch');
 
   const clearLongPressTimer = useCallback(() => {
     if (longPressTimerRef.current !== null) {
@@ -727,27 +730,54 @@ function ChatBubble({
     startPosRef.current = null;
   }, []);
 
+  const clearLongPressResetTimer = useCallback(() => {
+    if (longPressResetTimerRef.current !== null) {
+      window.clearTimeout(longPressResetTimerRef.current);
+      longPressResetTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       clearLongPressTimer();
+      clearLongPressResetTimer();
     };
-  }, [clearLongPressTimer]);
+  }, [clearLongPressTimer, clearLongPressResetTimer]);
+
+  const scheduleDidLongPressReset = useCallback(
+    (delayMs = 450) => {
+      clearLongPressResetTimer();
+      longPressResetTimerRef.current = window.setTimeout(() => {
+        longPressResetTimerRef.current = null;
+        didLongPressRef.current = false;
+      }, delayMs);
+    },
+    [clearLongPressResetTimer],
+  );
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    lastPointerTypeRef.current = e.pointerType || 'touch';
     if (!selectable || isSelectionMode) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, textarea, select, form')) return;
 
+    clearLongPressTimer();
+    clearLongPressResetTimer();
     didLongPressRef.current = false;
     startPosRef.current = { x: e.clientX, y: e.clientY };
 
-    clearLongPressTimer();
-    startPosRef.current = { x: e.clientX, y: e.clientY };
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTimerRef.current = null;
       didLongPressRef.current = true;
+      // Suppress both the OS-emitted contextmenu (~500ms) and trailing synthetic click after pointerup
+      suppressUntilRef.current = Date.now() + 750;
+      try {
+        window.getSelection?.()?.removeAllRanges();
+      } catch {
+        // Ignore selection clear failures
+      }
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate(15);
@@ -756,22 +786,33 @@ function ChatBubble({
         }
       }
       onLongPressSelect?.();
-    }, 450);
+    }, 420);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (longPressTimerRef.current === null || !startPosRef.current) return;
     const dx = Math.abs(e.clientX - startPosRef.current.x);
     const dy = Math.abs(e.clientY - startPosRef.current.y);
-    if (dx > 10 || dy > 10) {
+    if (dx > 14 || dy > 14) {
       clearLongPressTimer();
+    }
+  };
+
+  const handlePointerEnd = () => {
+    clearLongPressTimer();
+    if (didLongPressRef.current) {
+      // Extend cooldown slightly past finger release to eat any trailing click, then auto-clear
+      suppressUntilRef.current = Math.max(suppressUntilRef.current, Date.now() + 450);
+      scheduleDidLongPressReset(450);
     }
   };
 
   const handleClickCapture = (e: MouseEvent<HTMLDivElement>) => {
     if (!selectable) return;
-    if (didLongPressRef.current) {
+    const now = Date.now();
+    if (didLongPressRef.current || now < suppressUntilRef.current) {
       didLongPressRef.current = false;
+      clearLongPressResetTimer();
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -788,6 +829,23 @@ function ChatBubble({
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, textarea, select')) return;
     e.preventDefault();
+
+    // Mobile browsers fire contextmenu ~50ms after our 420ms long-press timer selects the message.
+    // Never toggle/deselect during that cooldown window or on touch contextmenu events.
+    if (didLongPressRef.current || Date.now() < suppressUntilRef.current) {
+      return;
+    }
+
+    if (lastPointerTypeRef.current !== 'mouse') {
+      if (!isSelectionMode) {
+        didLongPressRef.current = true;
+        suppressUntilRef.current = Date.now() + 750;
+        scheduleDidLongPressReset(750);
+        onLongPressSelect?.();
+      }
+      return;
+    }
+
     if (!isSelectionMode) {
       onLongPressSelect?.();
     } else {
@@ -799,13 +857,15 @@ function ChatBubble({
     <div
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={clearLongPressTimer}
-      onPointerCancel={clearLongPressTimer}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
       onPointerLeave={clearLongPressTimer}
       onClickCapture={handleClickCapture}
       onContextMenu={handleContextMenu}
-      className={`flex items-center gap-2 transition ${
-        selectable && isSelectionMode ? 'cursor-pointer select-none' : ''
+      className={`flex touch-manipulation items-center gap-2 transition ${
+        selectable ? 'chat-bubble-touch-selectable' : ''
+      } ${
+        selectable && isSelectionMode ? 'chat-bubble-selecting cursor-pointer select-none' : ''
       } ${
         isSelected
           ? '-mx-2 rounded-2xl bg-emerald-100/65 px-2 py-1.5 ring-1 ring-emerald-300/80'

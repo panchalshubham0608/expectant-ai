@@ -36,6 +36,11 @@ export {
   subscribeToJournalChats,
   subscribeToRecentDailyLogs,
 } from './journalChatPersistence';
+export {
+  deduplicateDailyLog,
+  deduplicateJournalExtraction,
+  hasJournalExtractionContent,
+} from '../../utils/dailyLogDeduplication';
 
 export interface JournalMessageExtraction {
   meals: Partial<Meal>[];
@@ -107,7 +112,10 @@ export interface JournalChatReply {
 }
 
 export interface JournalChatTurnResult {
+  /** Cumulative deduplicated extraction for the current day/session. */
   extracted: JournalMessageExtraction;
+  /** Only the items newly extracted from the current turn (used for Firestore persistence). */
+  newlyExtracted: JournalMessageExtraction;
   reply: JournalChatReply;
 }
 

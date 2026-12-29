@@ -100,7 +100,7 @@ function ChatAttachmentPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#faf9f6] text-gray-900"
+      className="fixed inset-0 z-[65] bg-[#faf9f6] text-gray-900"
       role="region"
       aria-label={`Preview ${attachment.name}`}
     >

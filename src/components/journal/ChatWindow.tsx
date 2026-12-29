@@ -27,6 +27,7 @@ import {
 } from '../../services/calendar/calendarService';
 import type { Reminder } from '../../models/reminder';
 import { subscribeToMedicalReports } from '../../services/reports/medicalReportService';
+import { isGeminiInputTokenLimitError } from '../../services/ai/geminiCore';
 import { uploadChatAttachmentToGoogleDrive } from '../../services/reports/reportsService';
 import { subscribeToMedications } from '../../services/medication/medicationService';
 import { subscribeToLatestHealthActivityInsight } from '../../services/ai/healthInsightsService';
@@ -37,6 +38,7 @@ import {
   deleteJournalChatMessages,
   EMPTY_JOURNAL_EXTRACTION,
   generateJournalChatReply,
+  hasJournalExtractionContent,
   type JournalChatRecord,
   type JournalChatTurnResult,
   type JournalMessageExtraction,
@@ -115,6 +117,7 @@ interface ChatSessionState {
   draftInput: string;
   draftAttachments: ChatAttachmentInput[];
   listeners: Set<() => void>;
+  draftListeners: Set<() => void>;
 }
 
 const chatSessions = new Map<string, ChatSessionState>();
@@ -137,6 +140,7 @@ const getOrCreateChatSession = (sessionKey: string): ChatSessionState => {
       draftInput: '',
       draftAttachments: [],
       listeners: new Set(),
+      draftListeners: new Set(),
     };
     chatSessions.set(sessionKey, session);
   }
@@ -153,10 +157,21 @@ const notifyChatSession = (session: ChatSessionState): void => {
   });
 };
 
+const notifyChatDraft = (session: ChatSessionState): void => {
+  session.draftListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
+    }
+  });
+};
+
 const setSessionDraftInput = (sessionKey: string, nextValue: string): void => {
   const target = getOrCreateChatSession(sessionKey);
+  if (target.draftInput === nextValue) return;
   target.draftInput = nextValue;
-  notifyChatSession(target);
+  notifyChatDraft(target);
 };
 
 const setSessionDraftAttachments = (
@@ -311,6 +326,12 @@ const getTimeGreeting = () => {
 };
 
 const formatFriendlyError = (error: unknown): string => {
+  if (isGeminiInputTokenLimitError(error)) {
+    const countText = `${error.isExactCount ? '' : '~'}${error.tokenCount.toLocaleString()}`;
+    const limitText = error.maxInputTokens.toLocaleString();
+    return `This message is too large to send safely (${countText} input tokens vs. the ${limitText}-token limit), so I stopped it before calling Gemini to avoid extra billing. Please try shortening your message or removing large attached files and try again.`;
+  }
+
   const raw = error instanceof Error ? error.message : String(error ?? '');
   const lower = raw.toLowerCase();
 
@@ -387,6 +408,55 @@ const copyTextToClipboard = async (text: string): Promise<boolean> => {
   }
 };
 
+interface ChatComposerProps {
+  sessionKey: string;
+  attachments: ChatAttachmentInput[];
+  onAttachmentsChange: (attachments: ChatAttachmentInput[]) => void;
+  onSend: (rawContent: string) => void;
+  onStop: () => void;
+  isLoading: boolean;
+}
+
+/**
+ * Isolated composer wrapper subscribed only to `draftListeners` so typing never
+ * re-renders `ChatWindow` or the message list on every keystroke.
+ */
+function ChatComposer({
+  sessionKey,
+  attachments,
+  onAttachmentsChange,
+  onSend,
+  onStop,
+  isLoading,
+}: ChatComposerProps) {
+  const [draftTick, setDraftTick] = useState(0);
+
+  useEffect(() => {
+    const session = getOrCreateChatSession(sessionKey);
+    const onDraftUpdate = () => setDraftTick((t) => t + 1);
+    session.draftListeners.add(onDraftUpdate);
+    return () => {
+      session.draftListeners.delete(onDraftUpdate);
+    };
+  }, [sessionKey]);
+
+  void draftTick;
+  const value = getOrCreateChatSession(sessionKey).draftInput;
+
+  return (
+    <ChatInput
+      value={value}
+      onChange={(nextValue) => setSessionDraftInput(sessionKey, nextValue)}
+      attachments={attachments}
+      onAttachmentsChange={onAttachmentsChange}
+      onSend={() => onSend(value)}
+      onStop={onStop}
+      disabled={!value.trim() && attachments.length === 0}
+      isLoading={isLoading}
+    />
+  );
+}
+
 function ChatWindow() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -458,7 +528,6 @@ function ChatWindow() {
       const s = getOrCreateChatSession(sessionKey);
       return {
         isSending: s.isSending,
-        draftInput: s.draftInput,
         draftAttachments: s.draftAttachments,
         chatRecords: s.chatRecords,
         hasLoadedChats: s.hasLoadedChats,
@@ -471,16 +540,11 @@ function ChatWindow() {
   );
 
   const isSending = sessionSnapshot.isSending;
-  const input = sessionSnapshot.draftInput;
   const attachments = sessionSnapshot.draftAttachments;
   const chatRecords = sessionSnapshot.chatRecords;
   const hasLoadedChats = sessionSnapshot.hasLoadedChats;
   const sessionPendingMessages = sessionSnapshot.pendingMessages;
   const sessionMessageOverrides = sessionSnapshot.messageOverrides;
-
-  const setInput = (nextValue: string) => {
-    setSessionDraftInput(sessionKey, nextValue);
-  };
 
   const setAttachments = (nextAttachments: ChatAttachmentInput[]) => {
     setSessionDraftAttachments(sessionKey, nextAttachments);
@@ -673,7 +737,93 @@ function ChatWindow() {
     return items;
   }, [messages]);
 
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const [viewportBounds, setViewportBounds] = useState<{
+    top: number;
+    height: number;
+    isKeyboardOpen: boolean;
+  } | null>(null);
+
+  // Lock background document scroll and track visualViewport so iOS keyboard & typing
+  // never cause the background page or messages list to jump/fluctuate.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
+    const prevBodyOverscroll = document.body.style.overscrollBehaviorY;
+
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehaviorY = 'none';
+    document.body.style.overscrollBehaviorY = 'none';
+    window.scrollTo(0, 0);
+
+    const vv = window.visualViewport;
+    let rafId: number | null = null;
+    let prevKeyboardOpen = false;
+
+    const syncViewport = () => {
+      rafId = null;
+      if (!vv) return;
+      const heightDiff = window.innerHeight - vv.height;
+      const isKeyboardOpen = heightDiff > 120;
+      const nextTop = Math.max(0, Math.round(vv.offsetTop));
+      const nextHeight = Math.round(vv.height);
+
+      setViewportBounds((prev) => {
+        if (
+          prev &&
+          prev.top === nextTop &&
+          prev.height === nextHeight &&
+          prev.isKeyboardOpen === isKeyboardOpen
+        ) {
+          return prev;
+        }
+        return { top: nextTop, height: nextHeight, isKeyboardOpen };
+      });
+
+      // Keep anchored at bottom when keyboard opens if user was already at the bottom
+      if (isKeyboardOpen && !prevKeyboardOpen && isNearBottomRef.current) {
+        window.requestAnimationFrame(() => {
+          const container = messagesScrollRef.current;
+          if (container) {
+            container.scrollTop = container.scrollHeight;
+          }
+        });
+      }
+      prevKeyboardOpen = isKeyboardOpen;
+    };
+
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncViewport);
+    };
+
+    if (vv) {
+      vv.addEventListener('resize', scheduleSync);
+      vv.addEventListener('scroll', scheduleSync);
+      syncViewport();
+    }
+
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      if (vv) {
+        vv.removeEventListener('resize', scheduleSync);
+        vv.removeEventListener('scroll', scheduleSync);
+      }
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
+      document.body.style.overscrollBehaviorY = prevBodyOverscroll;
+    };
+  }, []);
+
   const firstName = profile?.fullName?.trim().split(/\s+/)[0];
   const userInitial = firstName ? firstName.charAt(0).toUpperCase() : undefined;
 
@@ -734,6 +884,11 @@ function ChatWindow() {
   const prevMessagesLengthRef = useRef(0);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    const container = messagesScrollRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior });
+      return;
+    }
     messagesEndRef.current?.scrollIntoView({ behavior });
   };
 
@@ -749,7 +904,7 @@ function ChatWindow() {
     if (!hasInitialScrollDoneRef.current) {
       hasInitialScrollDoneRef.current = true;
       prevMessagesLengthRef.current = messages.length;
-      scrollToBottom('auto');
+      window.requestAnimationFrame(() => scrollToBottom('auto'));
       return;
     }
 
@@ -760,19 +915,21 @@ function ChatWindow() {
   }, [hasLoadedChats, chatRecords.length, messages.length, isSending]);
 
   useEffect(() => {
+    const container = messagesScrollRef.current;
+    if (!container) return;
+
     const handleScroll = () => {
-      const scrollHeight = document.documentElement.scrollHeight;
-      const scrollTop = window.scrollY;
-      const clientHeight = window.innerHeight;
-      const distanceFromBottom = scrollHeight - (scrollTop + clientHeight);
+      const distanceFromBottom =
+        container.scrollHeight - (container.scrollTop + container.clientHeight);
+      isNearBottomRef.current = distanceFromBottom < 120;
       setShowScrollBottom(distanceFromBottom > 220);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    container.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
 
     return () => {
-      window.removeEventListener('scroll', handleScroll);
+      container.removeEventListener('scroll', handleScroll);
     };
   }, [messages.length]);
 
@@ -1099,7 +1256,7 @@ function ChatWindow() {
         ...activeSession.pendingMessages,
         userMessage,
       ];
-      activeSession.draftInput = '';
+      setSessionDraftInput(sessionKey, '');
       activeSession.draftAttachments = [];
 
       // Immediately persist the user message so switching tabs never loses it
@@ -1301,7 +1458,7 @@ function ChatWindow() {
           () => attachmentMetas
         );
 
-        await Promise.all([
+        const persistenceOps: Promise<unknown>[] = [
           saveJournalChatTurn(
             userId,
             id,
@@ -1315,7 +1472,7 @@ function ChatWindow() {
                 ? { attachments: finalizedAttachmentMetas }
                 : {}),
             },
-            result.extracted,
+            result.newlyExtracted,
             result.reply
           ),
           saveJournalChatTurn(
@@ -1328,14 +1485,21 @@ function ChatWindow() {
               timestamp: assistantTimestamp,
               observationIds: [],
             },
-            result.extracted,
+            result.newlyExtracted,
             result.reply
           ),
-          upsertDailyLogFromExtraction(userId, id, result.extracted, {
-            date: userTimestamp,
-            profile: profile ?? null,
-          }),
-        ]);
+        ];
+
+        if (hasJournalExtractionContent(result.newlyExtracted)) {
+          persistenceOps.push(
+            upsertDailyLogFromExtraction(userId, id, result.newlyExtracted, {
+              date: userTimestamp,
+              profile: profile ?? null,
+            })
+          );
+        }
+
+        await Promise.all(persistenceOps);
       }
     } catch (error) {
       if (
@@ -1492,10 +1656,27 @@ function ChatWindow() {
     }
   };
 
+  const isKeyboardOpen = Boolean(viewportBounds?.isKeyboardOpen);
+  const chatContainerStyle =
+    isKeyboardOpen && viewportBounds
+      ? {
+          top: `${viewportBounds.top}px`,
+          height: `${viewportBounds.height}px`,
+          bottom: 'auto',
+        }
+      : undefined;
+
   return (
-    <div className="space-y-4 pb-28">
-      {/* Sticky Chat App Top Bar */}
-      <div className="sticky top-0 z-20 -mx-4 -mt-6 border-b border-emerald-100/80 bg-white/95 px-4 py-3 shadow-2xs backdrop-blur-md">
+    <>
+      <div
+        style={chatContainerStyle}
+        className={`fixed inset-x-0 flex flex-col bg-[#faf9f6] ${
+          isKeyboardOpen ? 'z-[55]' : 'bottom-16 top-0 z-20'
+        }`}
+      >
+        {/* Pinned Chat App Top Bar */}
+        <div className="shrink-0 border-b border-emerald-100/80 bg-white/95 shadow-2xs backdrop-blur-md">
+          <div className="mx-auto w-full max-w-md px-4 py-3">
         {isSelectionMode ? (
           <div className="flex min-h-[48px] items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -1591,7 +1772,10 @@ function ChatWindow() {
 
             <button
               type="button"
-              onClick={() => setIsMediaGalleryOpen(true)}
+              onClick={() => {
+                (document.activeElement as HTMLElement | null)?.blur?.();
+                setIsMediaGalleryOpen(true);
+              }}
               title="Shared media & documents"
               aria-label="Open shared media and documents"
               className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f2fbf5] to-[#e4f7eb] text-emerald-700 shadow-2xs ring-1 ring-emerald-200/80 transition hover:from-emerald-100/80 hover:to-emerald-100 active:scale-95"
@@ -1605,11 +1789,12 @@ function ChatWindow() {
             </button>
           </div>
         )}
-      </div>
+          </div>
+        </div>
 
       {/* Copied to Clipboard Feedback Pill */}
       {showCopiedToast && (
-        <div className="pointer-events-none fixed left-0 right-0 top-16 z-30 flex justify-center px-4">
+        <div className="pointer-events-none fixed left-0 right-0 top-16 z-[60] flex justify-center px-4">
           <div
             role="status"
             aria-live="polite"
@@ -1621,6 +1806,13 @@ function ChatWindow() {
         </div>
       )}
 
+      {/* Scrollable Chat Messages Area (isolated from window scroll so iPhone typing stays rock-steady) */}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={messagesScrollRef}
+          className="h-full overflow-y-auto overscroll-contain"
+        >
+          <div className="mx-auto w-full max-w-md space-y-4 px-4 pb-4 pt-3">
       {/* Google Drive Session / Media Preview Syncing Indicator */}
       {isDriveSyncing && (
         <div className="flex justify-center pt-1">
@@ -1636,7 +1828,7 @@ function ChatWindow() {
       )}
 
       {/* Chat Messages */}
-      <div className="space-y-4 pt-1">
+      <div className="space-y-4">
         {isSyncingChat ? (
           <div
             role="status"
@@ -1814,37 +2006,39 @@ function ChatWindow() {
 
         <div ref={messagesEndRef} />
       </div>
-
-      {/* Floating Scroll to Bottom Button */}
-      {showScrollBottom && (
-        <div className="pointer-events-none fixed bottom-36 left-0 right-0 z-30 flex justify-center">
-          <button
-            type="button"
-            onClick={() => scrollToBottom('smooth')}
-            aria-label="Scroll to bottom"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-md ring-1 ring-emerald-200/80 backdrop-blur-sm transition hover:bg-emerald-50"
-          >
-            <ArrowDown size={14} className="text-emerald-600" />
-            <span>Scroll to bottom</span>
-          </button>
+          </div>
         </div>
-      )}
 
-      <ChatInput
-        value={input}
-        onChange={setInput}
+        {/* Floating Scroll to Bottom Button */}
+        {showScrollBottom && (
+          <div className="pointer-events-none absolute bottom-3 left-0 right-0 z-20 flex justify-center">
+            <button
+              type="button"
+              onClick={() => scrollToBottom('smooth')}
+              aria-label="Scroll to bottom"
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-md ring-1 ring-emerald-200/80 backdrop-blur-sm transition hover:bg-emerald-50"
+            >
+              <ArrowDown size={14} className="text-emerald-600" />
+              <span>Scroll to bottom</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <ChatComposer
+        sessionKey={sessionKey}
         attachments={attachments}
         onAttachmentsChange={setAttachments}
-        onSend={() => sendPrompt(input)}
+        onSend={(draftText) => sendPrompt(draftText)}
         onStop={handleStopGenerating}
-        disabled={!input.trim() && attachments.length === 0}
         isLoading={isSending}
       />
+      </div>
 
       {/* Delete Confirmation Modal */}
       {isDeleteConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-messages-modal-title"
@@ -1928,7 +2122,7 @@ function ChatWindow() {
         attachment={previewAttachment}
         onClose={() => setPreviewAttachment(null)}
       />
-    </div>
+    </>
   );
 }
 
